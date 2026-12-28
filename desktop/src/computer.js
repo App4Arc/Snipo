@@ -9,7 +9,8 @@ export function notice() {
   const draw = async () => {
     const d = await ask('desktop');
     const parts = !d.allowed
-      ? [h('p', {}, 'Allow Snipo under Accessibility, so that it can type your snippets in other apps.'), button('Open settings', () => ask('permission'), true)]
+      ? [h('p', {}, 'Snipo needs your permission to type in other apps. ', d.addByHand
+        ? 'Press + in the list that opens, add Snipo from Applications, and choose Override System Protections.' : 'Turn Snipo on in the list that opens.'), button('Open settings', () => ask('permission'), true)]
       : !d.asked
         ? [h('p', {}, 'Do you use the Snipo extension in your browser?'), h('div', { class: 'row' },
           button('Yes', () => ask('setDesktop', { browsers: false })), button('No', () => ask('setDesktop', { browsers: true })))]

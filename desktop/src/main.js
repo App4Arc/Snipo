@@ -30,10 +30,12 @@ else {
 
 /* ---------- Settings of this computer ---------- */
 
+// From macOS 27.3 an app has to be added to the list of permissions by hand
+const newer = (v, major, minor) => { const [a, b = 0] = v.split('.').map(Number); return a > major || (a === major && b >= minor); };
 async function desktop() {
   const s = await S.settings();
   return {
-    mac: MAC, version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
+    mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
     on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.browsers !== false, asked: 'browsers' in s,
   };
 }

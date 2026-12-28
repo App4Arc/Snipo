@@ -27,6 +27,7 @@ if (process.platform === 'win32') {
   try { run('codesign', ['--verify', '--deep', '--strict', '/Applications/Snipo.app']); ok('is signed in one piece', true); } catch (e) { ok('is signed in one piece', false, e.message); }
   run('open', ['/Applications/Snipo.app']); await wait(12000);
   ok('runs', (() => { try { return run('pgrep', ['-x', 'Snipo']); } catch { return false; } })());
+  try { const w = run('osascript', ['-e', 'tell application "System Events" to get name of windows of process "Snipo"']); ok('its window opens', w.includes('Snipo'), w); } catch (e) { console.log('can’t check the window', e.message.slice(0, 300)); }
   try { run('screencapture', ['-x', 'shots/mac.png']); } catch (e) { console.log('no picture', e.message); }
   try { run('pkill', ['-x', 'Snipo']); } catch { /* gone */ }
 }
