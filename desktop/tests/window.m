@@ -39,6 +39,8 @@ int main(void) { @autoreleasepool {
   e.automaticSpellingCorrectionEnabled = e.automaticTextReplacementEnabled = e.automaticTextCompletionEnabled = e.automaticQuoteSubstitutionEnabled = NO; e.richText = NO;
   p = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(10, 30, 300, 26)]; [w.contentView addSubview:p];
   [w makeKeyAndOrderFront:nil]; [w makeFirstResponder:e]; [a activateIgnoringOtherApps:YES];
+  // Loading the emoji font can hold up a fresh machine for seconds; do that before the test
+  e.string = @"é 😀"; [e.layoutManager ensureLayoutForTextContainer:e.textContainer]; [w display]; e.string = @"";
   [NSTimer scheduledTimerWithTimeInterval:0.04 repeats:YES block:^(NSTimer *t) { (void)t; NSString *x = e.string.copy, *y = p.stringValue.copy; if (![x isEqual:last]) { last = x; tell("text", x); } if (![y isEqual:last2]) { last2 = y; tell("secret", y); } }];
   [NSThread detachNewThreadWithBlock:^{ orders(); }];
   [a run];
