@@ -5,6 +5,8 @@ on:
   push:
     paths: [desktop/**, src/**, site/**, .github/workflows/desktop.yml]
   workflow_dispatch:
+    inputs:
+      release: { description: Publish this version as a release, type: boolean, default: false }
 permissions:
   contents: read
 concurrency: { group: desktop, cancel-in-progress: true }
@@ -48,3 +50,18 @@ jobs:
         with: { name: Pictures-Mac, path: desktop/shots }
       - uses: actions/upload-artifact@v4
         with: { name: Snipo-Mac, path: desktop/dist/Snipo-*.dmg, if-no-files-found: error }
+  # Only when asked for: Run workflow, with the box ticked. The version comes from desktop/package.json.
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: Snipo-*, path: files, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        working-directory: .
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          gh release create "v$V" files/* --target "$GITHUB_SHA" --title "Snipo $V" --notes-file "desktop/releases/$V.md"
