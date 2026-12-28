@@ -31,6 +31,9 @@ static void orders(void) {
 }
 int main(void) { @autoreleasepool {
   NSApplication *a = NSApplication.sharedApplication; [a setActivationPolicy:NSApplicationActivationPolicyRegular];
+  // Command+C and V work only through a menu
+  NSMenu *bar = [NSMenu new], *edit = [[NSMenu alloc] initWithTitle:@"Edit"]; [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"]; [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+  [bar addItem:[NSMenuItem new]]; NSMenuItem *i = [NSMenuItem new]; i.submenu = edit; [bar addItem:i]; a.mainMenu = bar;
   w = [[NSWindow alloc] initWithContentRect:NSMakeRect(60, 300, 600, 360) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO]; w.level = NSFloatingWindowLevel;
   NSScrollView *s = [[NSScrollView alloc] initWithFrame:NSMakeRect(10, 90, 580, 260)]; e = [[NSTextView alloc] initWithFrame:s.bounds]; s.documentView = e; [w.contentView addSubview:s];
   e.automaticSpellingCorrectionEnabled = e.automaticTextReplacementEnabled = e.automaticTextCompletionEnabled = e.automaticQuoteSubstitutionEnabled = NO; e.richText = NO;
