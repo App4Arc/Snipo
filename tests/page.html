@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>test page</title>
+<input id=text><textarea id=area></textarea><input id=email type=email><input id=pw type=password><input id=cc autocomplete=cc-number>
+<input id=controlled><div id=ce contenteditable style="border:1px solid;min-height:20px"></div>
+<div id=lexical contenteditable style="border:1px solid;min-height:20px"></div><div id=pmhost></div><div id=quillhost></div>
+<div id=shadow></div><iframe id=frame src="/frame" width=300 height=60></iframe><button id=evil>x</button>
+<script>
+const r=shadow.attachShadow({mode:'open'});r.innerHTML='<input id=inner>';
+controlled.addEventListener('input',e=>{window.state=e.target.value});
+window.forge=()=>{text.focus();text.value=';ty';text.setSelectionRange(3,3);for(const t of ['beforeinput','input'])text.dispatchEvent(new InputEvent(t,{bubbles:true,data:';ty',inputType:'insertText'}))};
+</script><script src=/editors.js></script>

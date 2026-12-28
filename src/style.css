@@ -1,0 +1,61 @@
+@font-face { font-family: Hyper; src: url(fonts/next.woff2); font-weight: 200 800; }
+/* The toolbar popup */
+:root { color-scheme: light; }
+/* On body, because browsers give extension pages a small default font there. */
+body { margin: 0; width: 320px; padding: 12px; font: 15px/1.45 Hyper, system-ui, sans-serif; color: #111; background: #fff; }
+#app { display: grid; gap: 10px; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+input:not([type=checkbox], [type=radio]), textarea { width: 100%; padding: 7px 10px; background: #fff; border: 1px solid #888; border-radius: 6px; }
+input:focus-visible, textarea:focus-visible { outline-offset: -1px; }
+::placeholder { color: #666; opacity: 1; }
+input[type=checkbox], input[type=radio] { accent-color: #111; width: 16px; height: 16px; margin: 3px 0 0; flex: none; }
+button { cursor: pointer; background: #fff; border: 1px solid #111; border-radius: 6px; padding: 6px 13px; font-weight: 600; }
+button:hover { background: #eee; }
+button.main { background: #111; color: #fff; }
+button.main:hover { background: #333; }
+button:disabled { opacity: .5; cursor: default; }
+.push { margin-left: auto; }
+.check { display: flex; gap: 8px; align-items: flex-start; }
+.item { display: flex; gap: 10px; width: 100%; padding: 7px 10px; border: 0; text-align: left; font-weight: 400; }
+.item { align-items: center; }
+.item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item[aria-current=true] { background: #111; color: #fff; }
+.none { padding: 7px 10px; color: #555; }
+
+/* Account button and menu, folders, shortcut badges */
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.700; stroke-linecap: round; stroke-linejoin: round; }
+.face { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; flex: none; border: 0; border-radius: 50%; background: #111; color: #fff; }
+button.face:hover { background: #333; }
+.menu { position: fixed; inset: 46px 12px auto auto; margin: 0; width: 270px; padding: 0 0 6px; color: inherit; background: #fff; border: 1px solid #111; border-radius: 8px; box-shadow: 0 6px 20px #0003; }
+.who { display: flex; gap: 12px; align-items: center; padding: 12px 14px; margin-bottom: 6px; border-bottom: 1px solid #ddd; }
+.who > div { min-width: 0; }
+.who p { overflow: hidden; text-overflow: ellipsis; }
+.menu > button { display: flex; gap: 14px; align-items: center; width: 100%; padding: 8px 14px 8px 20px; border: 0; border-radius: 0; font-weight: 500; }
+.menu :focus-visible { outline-offset: -2px; }
+button.link { border: 0; padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
+kbd { flex: none; max-width: 55%; margin-left: auto; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid #111; border-radius: 99px; }
+.item[aria-current=true] kbd { border-color: #fff; }
+.group > div { display: flex; }
+.group > ul { max-height: none; margin: 0; padding-left: 20px; overflow: visible; }
+.fold { display: flex; flex: 1; min-width: 0; gap: 6px; align-items: center; padding: 7px 6px 7px 2px; border: 0; text-align: left; }
+.fold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrow { width: 16px; height: 16px; }
+[aria-expanded=true] > .arrow { transform: rotate(90deg); }
+.plain { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 0; font-weight: 500; }
+.edit { width: 17px; height: 17px; }
+header { display: flex; align-items: center; gap: 8px; }
+header b { font-size: 17px; font-weight: 750; }
+header > button:not(.face) { padding: 3px 11px; }
+header .face { width: 30px; height: 30px; }
+#app { min-height: 262px; align-content: start; }
+ul { max-height: 300px; overflow: auto; margin: 0 -4px; }
+.note { font-size: 14px; color: #444; }
+footer { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 9px; font-size: 13.5px; }
+footer .check { overflow-wrap: anywhere; }
+footer .check input { margin-top: 1px; }
+.maker { color: #444; }

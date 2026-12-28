@@ -1,0 +1,50 @@
+# Builds and tests the desktop apps on real Windows and Mac machines.
+# The installers are at the bottom of each finished run, under Artifacts.
+name: Desktop apps
+on:
+  push:
+    paths: [desktop/**, src/**, site/**, .github/workflows/desktop.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: desktop, cancel-in-progress: true }
+defaults: { run: { shell: bash, working-directory: desktop } }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm run win
+      - name: Type into a real text box
+        run: node tests/keys.mjs
+      - name: Install and start the app
+        if: always()
+        run: node tests/installed.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Pictures-Windows, path: desktop/shots }
+      - uses: actions/upload-artifact@v4
+        with: { name: Snipo-Windows, path: desktop/dist/Snipo-Setup-*.exe, if-no-files-found: error }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm run mac
+      - name: Type into a real text box
+        run: node tests/keys.mjs
+      - name: Install and start the app
+        if: always()
+        run: node tests/installed.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Pictures-Mac, path: desktop/shots }
+      - uses: actions/upload-artifact@v4
+        with: { name: Snipo-Mac, path: desktop/dist/Snipo-*.dmg, if-no-files-found: error }

@@ -1,0 +1,36 @@
+# Snipo for Windows and Mac
+
+Type a shortcut in any app and it becomes your full text. Same account, folders and encryption as the browser extension and
+the website: `src/main.js` runs the shared `../src/lib/vault.js`, and the window shows the website's own pages from `../site`.
+
+## Build
+GitHub builds and tests both on every push (`.github/workflows/desktop.yml`); the installers are under Artifacts of the run.
+By hand, `npm ci` first.
+- **Windows** (from Linux or Mac, needs mingw-w64): `npm run win` makes `dist/Snipo-Setup-<version>.exe`.
+- **Mac** (Apple silicon, macOS 13 or newer): `node pack-mac.mjs` on any system, then on a Mac
+  `./finish-mac.sh dist/mac/Snipo-mac-unfinished.tar.gz <version>`, which needs only Apple's Command Line Tools.
+
+`build.mjs` changes a few lines of the website's pages (`EDITS`). If those lines change there, the build stops and says which.
+
+## How it types in other apps
+`keys/` is a small helper in C, started by the app. `engine.c` and `match.c` decide, `win.c` and `mac.m` talk to the system.
+It keeps the last 64 typed characters in memory, never writes or sends them, and forgets them after a click, an arrow key or a
+change of app. It knows the shortcuts, and gets one text at the moment its shortcut is typed.
+- The key that completes a shortcut is held back, the rest is erased and the text goes in. If anything fails, the key is given back.
+- Texts of one line up to 200 characters are typed. Others are pasted, and what was on the clipboard is put back.
+- Password fields are left alone.
+- On a Mac this needs the Accessibility permission, which macOS asks for again after an update, because the app isn't signed
+  with a paid Apple account.
+
+## What is stored on the computer
+The sign-in and vault key, locked with the system's own encryption (Keychain, DPAPI), the encrypted snippets, settings and usage
+counts. With "Stay signed in" off, the first two stay in memory only.
+
+## Limits
+- Windows doesn't let Snipo type in apps that run as administrator.
+- In terminals the suggestion list stays closed, since paths start with `/` there. Whole shortcuts still work.
+- Neither app is signed with a paid certificate, so Windows SmartScreen and macOS warn on first start. There are no automatic updates.
+
+## Tests
+`tests/match.c` checks the rules for when a shortcut counts, `tests/keys.mjs` types into a real text box (Windows, Mac, or Wine), `tests/installed.mjs` installs and starts the built app, and
+`tests/app.cjs` runs the whole app on Linux with a stand-in for the helper (needs `../tests/server.sh`).

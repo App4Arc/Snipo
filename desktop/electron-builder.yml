@@ -1,0 +1,25 @@
+appId: com.app4arc.snipo
+productName: Snipo
+copyright: Copyright © 2026 App4Arc
+directories: { output: dist, buildResources: assets }
+files: [out/**, package.json, '!node_modules']
+electronLanguages: [en-US]
+# Nobody can start Snipo as a bare Node program to borrow its permissions
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: assets/icon.png
+  artifactName: Snipo-Setup-${version}.${ext}
+  extraResources: [{ from: bin/snipo-keys.exe, to: snipo-keys.exe }]
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  include: assets/installer.nsh
+publish: null

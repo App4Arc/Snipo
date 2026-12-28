@@ -1,0 +1,33 @@
+// Installs what was just built, starts it and takes a picture (Windows and Mac).
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const { version } = JSON.parse(readFileSync('package.json'));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const run = (f, a) => execFileSync(f, a, { encoding: 'utf8' });
+let bad = 0; const ok = (n, v, got = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : got); };
+mkdirSync('shots', { recursive: true });
+if (process.platform === 'win32') {
+  run(`dist/Snipo-Setup-${version}.exe`, ['/S']);
+  const exe = join(process.env.LOCALAPPDATA, 'Programs', 'snipo', 'Snipo.exe');
+  ok('installs', existsSync(exe), exe);
+  spawn(exe, [], { detached: true, stdio: 'ignore' }).unref(); await wait(15000);
+  const ps = (s) => run('powershell', ['-NoProfile', '-Command', s]).trim();
+  ok('runs', /Snipo/i.test(ps('Get-Process Snipo | Select -Expand Name')));
+  ok('its window opens', ps('(Get-Process Snipo | Where MainWindowTitle).MainWindowTitle').includes('Snipo'), ps('Get-Process Snipo | Format-List MainWindowTitle'));
+  ok('the helper runs', /snipo-keys/.test(ps('Get-Process snipo-keys -EA SilentlyContinue | Select -Expand Name')));
+  ok('starts with Windows', ps("Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run | Out-String").includes('Snipo.exe'));
+  ps("Add-Type -A System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save((Join-Path (Get-Location) 'shots/windows.png'))");
+  run(join(process.env.LOCALAPPDATA, 'Programs', 'snipo', 'Uninstall Snipo.exe'), ['/S']); await wait(8000);
+  ok('uninstalls while running', !existsSync(exe));
+  ok('and no longer starts with Windows', !ps("Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run | Out-String").includes('Snipo.exe'));
+} else {
+  run('hdiutil', ['attach', '-nobrowse', '-mountpoint', '/tmp/snipo-disk', `dist/Snipo-${version}.dmg`]);
+  run('ditto', ['/tmp/snipo-disk/Snipo.app', '/Applications/Snipo.app']); run('hdiutil', ['detach', '/tmp/snipo-disk']);
+  try { run('codesign', ['--verify', '--deep', '--strict', '/Applications/Snipo.app']); ok('is signed in one piece', true); } catch (e) { ok('is signed in one piece', false, e.message); }
+  run('open', ['/Applications/Snipo.app']); await wait(12000);
+  ok('runs', (() => { try { return run('pgrep', ['-x', 'Snipo']); } catch { return false; } })());
+  try { run('screencapture', ['-x', 'shots/mac.png']); } catch (e) { console.log('no picture', e.message); }
+  try { run('pkill', ['-x', 'Snipo']); } catch { /* gone */ }
+}
+console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

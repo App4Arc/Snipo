@@ -1,0 +1,4 @@
+
+/* Only in the desktop app */
+.notice { padding: 10px 12px; border: 1px solid #111; border-radius: 8px; gap: 8px; }
+.notice button { justify-self: start; }

@@ -1,0 +1,10 @@
+{
+  "name": "snipo-site",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "esbuild": "^0.28.2"
+  }
+}

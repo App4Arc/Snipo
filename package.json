@@ -1,0 +1,6 @@
+{
+  "name": "snipo",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" }
+}
