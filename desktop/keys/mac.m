@@ -127,8 +127,10 @@ void sys_paste(const char *s) {
     [b prepareForNewContentsWithOptions:NSPasteboardContentsCurrentHostOnly]; // not to other devices
     [b writeObjects:@[mine]];
     ours = b.changeCount;
-    UniChar v = 'v';
-    post(key_v, kCGEventFlagMaskCommand, &v, 1);
+    post(key_v, kCGEventFlagMaskCommand, NULL, 0);
+#ifdef PROBE
+    fprintf(stderr, "probe key_v=%d string='%s' types=%s count=%ld ours=%ld kbd=%d\n", key_v, [b stringForType:NSPasteboardTypeString].UTF8String, b.types.description.UTF8String, (long)b.changeCount, (long)ours, LMGetKbdType());
+#endif
   }
 }
 void sys_after_paste(void) {

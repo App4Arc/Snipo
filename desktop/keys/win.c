@@ -219,6 +219,9 @@ void sys_worker(void) {
     IUIAutomation2_put_ConnectionTimeout(two, 300); IUIAutomation2_put_TransactionTimeout(two, 300);
     IUIAutomation2_Release(two);
   }
+  // The first question takes the longest, so it isn't left for the first shortcut
+  IUIAutomationElement *any = NULL;
+  if (uia && SUCCEEDED(IUIAutomation_GetFocusedElement(uia, &any)) && any) { BOOL b; IUIAutomationElement_get_CurrentIsPassword(any, &b); IUIAutomationElement_Release(any); }
   owner = CreateWindowExW(0, L"STATIC", L"Snipo", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);
 }
 static void rect_to(Spot *o, double x, double y, double h) { if (h > 0 && h < 300) { o->found = 1; o->x = x; o->y = y; o->h = h; } }
