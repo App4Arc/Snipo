@@ -52,7 +52,7 @@ await clear(); spaced = true; codes('space', ['omw', '/ad']); await type('tomw o
 spaced = false; codes('instant'); keys.stdin.write('off\twindow\n'); await clear(); await type('/ad'); ok('turned off here', text === '/ad', text);
 keys.stdin.write('off\n'); await clear();
 // The clipboard comes back
-await type('copied'); await key('ctrl+Home', 'ctrl+shift+End', 'ctrl+c'); await key('BackSpace'); await type('/multi'); await wait(700); await clear(); await key('ctrl+v'); ok('the clipboard is given back', text === 'copied', text);
+await type('copied'); await key('ctrl+Home', 'ctrl+shift+End', 'ctrl+c'); await key('BackSpace'); await type('/multi'); await wait(1300); await clear(); await key('ctrl+v'); ok('the clipboard is given back', text === 'copied', text);
 // Real browsers, on a page that reports its text box
 const FOUND = (MAC
   ? [['Google Chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'], ['Microsoft Edge', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']]
@@ -73,7 +73,7 @@ for (const [name, file] of FOUND) {
   await type('To /ad now'); ok(`${name}: a shortcut expands`, page === 'To 12 Lake Road, Dhaka now', [page, said]);
   ok(`${name}: is known by name`, said.includes(`app\t${name}`), said);
   await empty(); await type('/multi'); await wait(500); ok(`${name}: lines are pasted`, page === 'Dear \n\nBest,\nMash', page);
-  await empty(); await type('/m'); await wait(300); ok(`${name}: the list opens`, said.some((l) => l.startsWith('offer')), said); await key('Return'); await wait(500); ok(`${name}: Enter picks`, page.startsWith('Dear'), page);
+  await empty(); await type('/m'); await wait(300); ok(`${name}: the list opens`, said.some((l) => l.startsWith('offer')), said); await key('Return'); for (let i = 0; i < 40 && !page.startsWith('Dear'); i++) await wait(100); ok(`${name}: Enter picks`, page.startsWith('Dear'), page);
   b.kill(); await wait(1000);
 }
 site.close();

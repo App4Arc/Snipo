@@ -132,7 +132,6 @@ void sys_paste(const char *s) {
   }
 }
 void sys_after_paste(void) {
-  usleep(400 * 1000); // the app reads the clipboard in its own time
   @autoreleasepool {
     NSPasteboard *b = NSPasteboard.generalPasteboard;
     if (b.changeCount == ours) { [b clearContents]; if (saved.count) [b writeObjects:saved]; } // else something new was copied, which stays

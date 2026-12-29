@@ -196,7 +196,6 @@ void sys_paste(const char *s) {
 }
 void sys_after_paste(void) {
   if (!borrowed) return;
-  Sleep(400); // the app reads the clipboard in its own time
   // Copied something new meanwhile? Then that stays.
   if (GetClipboardSequenceNumber() == ours && open_clipboard()) {
     EmptyClipboard();

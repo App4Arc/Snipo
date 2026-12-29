@@ -198,7 +198,15 @@ static void insert(void) { // with M held
   replay(swap.first);
   pthread_mutex_unlock(&M);
   sys_end();
-  if (paste) sys_after_paste();
+  if (paste) {
+    // The app reads the clipboard in its own time, a busy browser after half a second.
+    // The next shortcut doesn't have to wait for all of it.
+    for (int i = 0, next = 0; i < 120 && !(next && i >= 40); i++) {
+      sys_sleep(10);
+      pthread_mutex_lock(&M); next = swap.on; pthread_mutex_unlock(&M);
+    }
+    sys_after_paste();
+  }
   free(text);
   pthread_mutex_lock(&M);
 }
