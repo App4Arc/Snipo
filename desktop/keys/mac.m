@@ -92,6 +92,8 @@ void sys_send(Kind kind, cp_t c) {
   }
 }
 void sys_left(int n) { while (n-- > 0) post(kVK_LeftArrow, kCGEventFlagMaskNumericPad | kCGEventFlagMaskSecondaryFn, NULL, 0); }
+int sys_types(const char *s) { (void)s; return 1; }
+int sys_command(const char *cmd, char *rest) { (void)cmd; (void)rest; return 0; }
 void sys_type(const char *s) {
   @autoreleasepool {
     NSString *t = @(s); NSUInteger at = 0;

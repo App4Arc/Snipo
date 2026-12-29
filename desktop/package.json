@@ -1,12 +1,14 @@
 {
   "name": "snipo",
   "productName": "Snipo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Type a short code in any app and it becomes your full text.",
+  "homepage": "https://snipo.app4arc.mahmudulmashrafe.com",
   "author": "App4Arc",
   "main": "out/main.js",
+  "desktopName": "snipo.desktop",
   "devDependencies": {
     "@electron/asar": "^4.3.4",
     "@electron/fuses": "^2.1.3",
@@ -19,6 +21,7 @@
   "scripts": {
     "build": "node build.mjs",
     "win": "bash keys/build-win.sh && node build.mjs && electron-builder --win",
+    "linux": "bash keys/build-linux.sh && node build.mjs && electron-builder --linux",
     "mac": "node pack-mac.mjs && bash finish-mac.sh dist/mac/Snipo-mac-unfinished.tar.gz $npm_package_version"
   }
 }

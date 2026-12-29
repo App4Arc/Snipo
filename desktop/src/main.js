@@ -1,17 +1,18 @@
-// Snipo for Windows and Mac. Accounts, encryption and snippets are the browser
+// Snipo for Windows, Mac and Linux. Accounts, encryption and snippets are the browser
 // extension's own code (../src/lib/vault.js), running here, out of the window's reach.
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, screen, session, shell, Tray } from 'electron';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as V from '../../src/lib/vault.js';
 import { render } from '../../src/lib/render.js';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import * as S from './store.js';
 import * as Keys from './keys.js';
 import * as List from './list.js';
 import { BROWSERS, nice, OWN, TERMINALS } from './apps.js';
 import { findUpdate } from './update.js';
 
-const MAC = process.platform === 'darwin';
+const MAC = process.platform === 'darwin'; const LINUX = process.platform === 'linux';
 const ORIGIN = 'snipo://app';
 const PAGES = join(import.meta.dirname, 'pages');
 globalThis.fetch = (url, init) => net.fetch(url, init); // follows the system's proxy settings
@@ -37,11 +38,21 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.inBrowsers !== false, update: update?.version,
+    on: s.on !== false, atLogin: LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: update?.version,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
-const setAtLogin = (openAtLogin) => { if (app.isPackaged) app.setLoginItemSettings({ openAtLogin, ...login }); };
+const START = MAC ? 'Open at login' : LINUX ? 'Start with the computer' : 'Start with Windows';
+const autostart = () => join(app.getPath('appData'), 'autostart', 'snipo.desktop');
+function setAtLogin(openAtLogin) {
+  if (!app.isPackaged) return;
+  if (!LINUX) app.setLoginItemSettings({ openAtLogin, ...login });
+  else if (!openAtLogin) rmSync(autostart(), { force: true });
+  else {
+    mkdirSync(join(app.getPath('appData'), 'autostart'), { recursive: true });
+    writeFileSync(autostart(), `[Desktop Entry]\nType=Application\nName=Snipo\nIcon=snipo\nExec="${process.execPath}" --ozone-platform=x11 --hidden\nX-GNOME-Autostart-enabled=true\n`);
+  }
+}
 async function setDesktop(patch) {
   if (typeof patch.atLogin === 'boolean') setAtLogin(patch.atLogin);
   if (typeof patch.on === 'boolean') await S.saveSettings({ on: patch.on });
@@ -53,7 +64,7 @@ async function setDesktop(patch) {
 
 let update = null; // { version, url }
 async function checkUpdate() {
-  const found = await findUpdate(app.getVersion(), MAC).catch(() => null);
+  const found = await findUpdate(app.getVersion()).catch(() => null);
   if (!found || found.version === update?.version) return;
   update = found;
   tell();
@@ -138,7 +149,7 @@ async function menu() {
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
     { label: 'Replace shortcuts', type: 'checkbox', checked: d.on, click: () => setDesktop({ on: !d.on }) },
     { label: `In ${nice(lastApp)}`, type: 'checkbox', visible: !!lastApp && d.on, checked: !paused, click: () => appOn(lastApp, paused) },
-    { label: MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', checked: d.atLogin, click: () => setDesktop({ atLogin: !d.atLogin }) },
+    { label: START, type: 'checkbox', checked: d.atLogin, click: () => setDesktop({ atLogin: !d.atLogin }) },
     { type: 'separator' },
     { label: 'Quit Snipo', click: () => app.quit() },
   ]));
@@ -192,7 +203,7 @@ app.on('web-contents-created', (e, c) => {
 });
 
 async function ready() {
-  if (!MAC) app.setAppUserModelId('com.app4arc.snipo');
+  if (process.platform === 'win32') app.setAppUserModelId('com.app4arc.snipo');
   protocol.handle('snipo', serve);
   // No spelling dictionaries fetched from Google
   session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false);

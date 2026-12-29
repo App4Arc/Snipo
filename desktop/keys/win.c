@@ -142,6 +142,8 @@ static WCHAR *wide(const char *s) {
   MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
   return w;
 }
+int sys_types(const char *s) { (void)s; return 1; }
+int sys_command(const char *cmd, char *rest) { (void)cmd; (void)rest; return 0; }
 void sys_type(const char *s) { WCHAR *w = wide(s); for (WCHAR *p = w; *p; p++) unit(*p); free(w); }
 
 /* ---------- The clipboard, borrowed for longer texts ---------- */

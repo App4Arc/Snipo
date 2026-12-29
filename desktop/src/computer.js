@@ -13,7 +13,7 @@ export function notice() {
     parts.push(...(!d.allowed
       ? [h('p', {}, 'Snipo needs your permission to type in other apps. ', d.addByHand
         ? 'Press + in the list that opens, add Snipo from Applications, and choose Override System Protections.' : 'Turn Snipo on in the list that opens.'), button('Open settings', () => ask('permission'), true)]
-      : []));
+      : d.denied ? [h('p', {}, 'Snipo can’t read the keyboard yet. Restart the computer once. If this stays, install Snipo again from its .deb or .rpm file.')] : []));
     box.replaceChildren(...parts); box.hidden = !parts.length;
   };
   draw();
@@ -30,7 +30,7 @@ export function computerSection() {
     box.append(h('fieldset', {}, h('legend', {}, 'On this computer'),
       check('on', 'Replace shortcuts in all apps'),
       check('browsers', 'In web browsers too'),
-      check('atLogin', d.mac ? 'Open at login' : 'Start with Windows')),
+      check('atLogin', d.startLabel)),
     h('p', { class: 'hint' }, `Version ${d.version}`));
   });
   return box;
