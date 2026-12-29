@@ -26,8 +26,8 @@ nsis:
 # npm run store: the package for the Microsoft Store, which signs it. The first three
 # values belong to App4Arc's account there (Partner Center, Product identity).
 appx:
-  identityName: App4Arc.Snipo
-  publisher: CN=App4Arc-Test
+  identityName: MahmudulMashrafe.SnipobyApp4Arc
+  publisher: CN=2F3DD123-B367-4A52-A88E-A488F9E42B64
   publisherDisplayName: App4Arc
   applicationId: Snipo
   displayName: Snipo by App4Arc # must be the name reserved there

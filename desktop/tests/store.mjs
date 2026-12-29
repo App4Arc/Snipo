@@ -1,7 +1,7 @@
 // Installs the Microsoft Store package as Windows would, starts it, types with it and
 // removes it. The copy is signed with a certificate made here; the Store signs the real one.
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ps = (s) => execFileSync('pwsh', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; ${s}`], { encoding: 'utf8' }).trim();
@@ -31,10 +31,13 @@ const task = powershell(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings
 ok('Windows knows its start-up entry, turned on', /State\s*:\s*2/.test(task), task);
 ps("Add-Type -A System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save((Join-Path (Get-Location) 'shots/store.png'))");
 powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Stop-Process -Force'); await wait(2000);
-// The helper out of the installed package, typing into a real text box
-const typed = spawnSync('node', ['tests/keys.mjs'], { stdio: 'inherit', env: { ...process.env, SNIPO_KEYS: join(pack.InstallLocation, 'app', 'resources', 'snipo-keys.exe') } });
-ok('its helper types', typed.status === 0);
+// The helper typing into a real text box, started inside the package as Snipo starts it
+const helper = join(pack.InstallLocation, 'app', 'resources', 'snipo-keys.exe'); const out = resolve('shots/typing.txt');
+writeFileSync('shots/type.cmd', `@echo off\r\ncd /d "${process.cwd()}"\r\nset "PATH=${process.env.PATH}"\r\nset "SNIPO_KEYS=${helper}"\r\n"${process.execPath}" tests\\keys.mjs > "${out}" 2>&1\r\necho exit %errorlevel%>> "${out}"\r\n`);
+powershell(`Import-Module Appx; Invoke-CommandInDesktopPackage -PackageFamilyName '${pack.PackageFamilyName}' -AppId Snipo -PreventBreakaway -Command cmd.exe -Args '/c "${resolve('shots/type.cmd')}"'`);
+let typed = ''; for (let i = 0; i < 150 && !/^exit \d/m.test(typed); i++) { await wait(1000); typed = existsSync(out) ? readFileSync(out, 'utf8') : ''; }
+console.log(typed); ok('its helper types', /^exit 0/m.test(typed));
 await start(8000);
 powershell(`Get-AppxPackage ${pack.Name} | Remove-AppxPackage`); await wait(3000);
-ok('uninstalls while running', !existsSync(join(pack.InstallLocation, 'app', 'Snipo.exe')) && !powershell('Get-Process Snipo -EA SilentlyContinue | Select -Expand Name'));
+ok('uninstalls while running', !existsSync(join(pack.InstallLocation, 'app', 'Snipo.exe')) && powershell('@(Get-Process Snipo -EA SilentlyContinue).Count; exit 0') === '0');
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
