@@ -18,8 +18,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
       - run: npm run win
@@ -28,17 +28,17 @@ jobs:
       - name: Install and start the app
         if: always()
         run: node tests/installed.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: Pictures-Windows, path: desktop/shots }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: Snipo-Windows, path: desktop/dist/Snipo-Setup-*.exe, if-no-files-found: error }
   mac:
     runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
       - run: npm run mac
@@ -47,17 +47,17 @@ jobs:
       - name: Install and start the app
         if: always()
         run: node tests/installed.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: Pictures-Mac, path: desktop/shots }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: Snipo-Mac, path: desktop/dist/Snipo-*.dmg, if-no-files-found: error }
   linux:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: |
           sudo apt-get update -q
@@ -83,7 +83,7 @@ jobs:
       - name: Type into a real text box (Wayland)
         if: always()
         run: sudo env "PATH=$PATH" tests/linux.sh wayland
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: Snipo-Linux, path: 'desktop/dist/Snipo-*.*', if-no-files-found: error }
   # Only when asked for: Run workflow, with the box ticked. The version comes from desktop/package.json.
   release:
@@ -92,8 +92,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { pattern: Snipo-*, path: files, merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}', REPLACE: '${{ inputs.replace }}' }
         working-directory: .
