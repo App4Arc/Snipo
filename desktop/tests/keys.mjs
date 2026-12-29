@@ -82,7 +82,7 @@ const site = createServer((q, s) => {
 await new Promise((r) => { site.on('listening', r); if (site.listening) r(); });
 for (const [name, file] of FOUND) {
   page = null;
-  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', ...(LINUX ? ['--no-sandbox', '--password-store=basic', `--ozone-platform=${WAYLAND ? 'wayland' : 'x11'}`] : []), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
+  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', ...(LINUX ? ['--no-sandbox', '--password-store=basic', `--ozone-platform=${WAYLAND ? 'wayland' : 'x11'}`] : []), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain', ...(WAYLAND ? ['--disable-gpu'] : [])], { stdio: ['ignore', 'ignore', process.env.SHOW ? 'inherit' : 'ignore'] });
   for (let i = 0; i < 60 && page === null; i++) await wait(500);
   await wait(2500); await order('click 300 650'); await wait(800);
   const empty = async () => { await key('ctrl+Home', 'ctrl+shift+End', 'Delete'); said.length = 0; };

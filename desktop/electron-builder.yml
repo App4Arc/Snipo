@@ -37,11 +37,12 @@ linux:
   extraResources: [{ from: bin/snipo-keys, to: snipo-keys }, { from: bin/snipo-look, to: snipo-look }]
   desktop: { entry: { StartupWMClass: snipo } }
 deb:
-  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxkbcommon0, xkb-data, libx11-6, x11-xkb-utils, udev]
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxkbcommon0, xkb-data, libx11-6, x11-xkb-utils, udev, libgbm1, "libasound2t64 | libasound2"]
   recommends: [libappindicator3-1, wl-clipboard]
   afterInstall: assets/linux/after-install.sh
   fpm: [assets/linux/60-snipo.rules=/usr/lib/udev/rules.d/60-snipo.rules, assets/linux/snipo.conf=/usr/lib/modules-load.d/snipo.conf]
 rpm:
-  depends: [gtk3, libnotify, nss, libXScrnSaver, (libXtst or libXtst6), xdg-utils, at-spi2-core, (libuuid or libuuid1), libxkbcommon, xkeyboard-config, libX11, setxkbmap, systemd-udev]
+  # By file, since Fedora and openSUSE name the packages differently
+  depends: ["libgtk-3.so.0()(64bit)", "libnss3.so()(64bit)", "libX11.so.6()(64bit)", "libatspi.so.0()(64bit)", "libxkbcommon.so.0()(64bit)", "libgbm.so.1()(64bit)", "libasound.so.2()(64bit)", "libnotify.so.4()(64bit)", xdg-utils, xkeyboard-config, setxkbmap, (systemd-udev or udev)]
   afterInstall: assets/linux/after-install.sh
   fpm: [assets/linux/60-snipo.rules=/usr/lib/udev/rules.d/60-snipo.rules, assets/linux/snipo.conf=/usr/lib/modules-load.d/snipo.conf]

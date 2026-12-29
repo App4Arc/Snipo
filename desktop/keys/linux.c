@@ -354,8 +354,10 @@ static void lights(Device *d) { // Caps Lock and its friends, from the desktop t
 }
 // Only Snipo may use this: what it can see is nobody else's business
 static int from_snipo(void) {
-  char link[64], a[1024], b[1024]; ssize_t n = readlink("/proc/self/exe", a, sizeof a - 1), m;
+  char link[64], a[1024], b[1024]; ssize_t n = readlink("/proc/self/exe", a, sizeof a - 1), m; gid_t more = getegid();
+  if (setegid(getgid())) return 0; // the kernel answers about the parent only to somebody with the same rights
   snprintf(link, sizeof link, "/proc/%d/exe", (int)getppid()); m = readlink(link, b, sizeof b - 1);
+  if (setegid(more)) return 0;
   if (n < 0 || m < 0) return 0;
   a[n] = b[m] = 0;
   char *r = strstr(a, "/resources/snipo-keys"); // <folder>/resources/snipo-keys, started by <folder>/snipo
