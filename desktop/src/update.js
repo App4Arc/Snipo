@@ -2,7 +2,7 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
 
-const REPO = 'mahmudulmashrafe/snipo'; // GitHub sends this on to App4Arc/snipo once the project is there
+const REPO = 'App4Arc/snipo';
 const FILES = /^https:\/\/github\.com\/(App4Arc|mahmudulmashrafe)\/snipo\/releases\/download\//i;
 const from = (!app.isPackaged && process.env.SNIPO_TEST_LATEST) || `https://api.github.com/repos/${REPO}/releases/latest`;
 export const isNewer = (a, b) => {

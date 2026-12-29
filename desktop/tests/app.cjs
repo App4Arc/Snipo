@@ -6,7 +6,7 @@ const http = require('http');
 const { execFileSync } = require('child_process');
 const root = __dirname + '/..'; const SHOT = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(SHOT, { recursive: true });
 const sent = [];
-http.createServer((q, s) => { if (q.url === '/latest') return s.end(JSON.stringify({ tag_name: 'v9.1.0', assets: ['Snipo-9.1.0.dmg', 'Snipo-Setup-9.1.0.exe', 'Snipo-9.1.0.deb', 'Snipo-9.1.0.rpm'].map((name) => ({ name, browser_download_url: 'https://github.com/mahmudulmashrafe/snipo/releases/download/v9.1.0/' + name })) })); let b = []; q.on('data', (d) => b.push(d)).on('end', () => { b = Buffer.concat(b); sent.push(q.method + ' ' + q.url + ' ' + b); const auth = q.url.startsWith('/auth/v1');
+http.createServer((q, s) => { if (q.url === '/latest') return s.end(JSON.stringify({ tag_name: 'v9.1.0', assets: ['Snipo-9.1.0.dmg', 'Snipo-Setup-9.1.0.exe', 'Snipo-9.1.0.deb', 'Snipo-9.1.0.rpm'].map((name) => ({ name, browser_download_url: 'https://github.com/App4Arc/snipo/releases/download/v9.1.0/' + name })) })); let b = []; q.on('data', (d) => b.push(d)).on('end', () => { b = Buffer.concat(b); sent.push(q.method + ' ' + q.url + ' ' + b); const auth = q.url.startsWith('/auth/v1');
   const r = http.request({ host: '127.0.0.1', port: auth ? 9998 : 9999, path: q.url.replace(/^\/(auth|rest)\/v1/, ''), method: q.method, headers: q.headers }, (a) => { s.writeHead(a.statusCode, a.headers); a.pipe(s); }); r.on('error', () => { s.writeHead(502); s.end(); }); r.end(b); }); }).listen(9000, '127.0.0.1');
 let bad = 0; const ok = (n, v, got) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(got)); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
