@@ -78,4 +78,4 @@ extensions on their own settings pages or stores. Don't change a user's email in
 `site/` is https://snipo-app.vercel.app (Vercel project `snipo`, no Git connection). Supabase's Site URL should
 point to it, so email links land on a page that says what to do next. `tests/site.cjs` checks it after `npm i && npm run build`
 in `site/`. To publish, deploy `site/vercel.json` with a `package.json` whose build script downloads this repository at one commit,
-builds `site/` and moves `dist` up. `tests/web.cjs` checks the site without the extension.
+builds `site/` and moves `dist` up. It has to delete `repo` and `dist` first, which Vercel keeps from the last build. `tests/web.cjs` checks the site without the extension.
