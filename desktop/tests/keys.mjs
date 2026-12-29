@@ -86,9 +86,11 @@ for (const [name, file] of FOUND) {
   for (let i = 0; i < 60 && page === null; i++) await wait(500);
   await wait(2500); await order('click 300 650'); await wait(800);
   const empty = async () => { await key('ctrl+Home', 'ctrl+shift+End', 'Delete'); said.length = 0; };
-  await type('To /ad now'); ok(`${name}: a shortcut expands`, page === 'To 12 Lake Road, Dhaka now', [page, said]);
+  // A browser that has just started can show typed text seconds late, so give the right text time to arrive
+  const shows = async (text) => { for (let i = 0; i < 100 && page !== text; i++) await wait(100); return page === text; };
+  await type('To /ad now'); ok(`${name}: a shortcut expands`, await shows('To 12 Lake Road, Dhaka now'), [page, said]);
   ok(`${name}: is known by name`, said.includes(`app\t${name}`), said);
-  await empty(); await type('/multi'); await wait(500); ok(`${name}: lines are pasted`, page === 'Dear \n\nBest,\nMash', page);
+  await empty(); await type('/multi'); ok(`${name}: lines are pasted`, await shows('Dear \n\nBest,\nMash'), page);
   await empty(); await type('/m'); await wait(300); ok(`${name}: the list opens`, said.some((l) => l.startsWith('offer')), said); await key('Return'); for (let i = 0; i < 40 && !page.startsWith('Dear'); i++) await wait(100); ok(`${name}: Enter picks`, page.startsWith('Dear'), page);
   b.kill(); await wait(1000);
 }
