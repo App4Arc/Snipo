@@ -36,7 +36,7 @@ counts. With "Stay signed in" off, the first two stay in memory only.
 ## New versions
 At start and every 6 hours the app asks GitHub for the newest release (`src/update.js`). A newer one is shown in the window, in the
 menu of the tray or menu bar icon, and once as a system message. The button downloads the installer; nothing installs by itself.
-To publish one: raise `version` in `package.json`, describe it in `releases/<version>.md`, push, then run the "Desktop apps" workflow
+To publish one: raise `buildNumber` in `package.json` and the two places in `electron-builder.yml` (and `version`, if it gets a new one), describe it in `releases/<version>.md`, push, then run the "Desktop apps" workflow
 with "Publish this version as a release" ticked.
 
 ## Browsers

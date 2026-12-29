@@ -1,81 +1,72 @@
+<div align="center">
+
+<img src=".github/readme/icon.png" width="104" alt="">
+
 # Snipo
 
-A browser extension that swaps short codes for full text. Snippets are encrypted
-on the user's computer; Supabase stores only the encrypted form.
+**Type a short code. Get the whole text.**
 
-## Build
-`npm run build`, with nothing to install. It writes `dist/chrome`, `dist/firefox`, `dist/safari` and a zip of each. `node icons.cjs` redraws
-the icons from `site/icon.svg`.
+<a href="https://snipo.app4arc.com"><img src=".github/readme/download.svg" height="40" alt="Download Snipo"></a>
+<a href="https://snipo.app4arc.com/account"><img src=".github/readme/web.svg" height="40" alt="Use Snipo on the web"></a>
+
+<a href="https://snipo.app4arc.com"><img src=".github/readme/demo.webp" width="680" alt="Typing /home and pressing Enter puts in a whole address"></a>
+
+</div>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src=".github/readme/apps.webp" width="100%" alt="A shortcut turning into an address in a chat"><br><b>Works in your other apps</b><br>Mail, chat, notes, web browsers. Type <code>/home</code> and carry on.</td>
+    <td width="50%" valign="top"><img src=".github/readme/sync.webp" width="100%" alt="The same shortcuts on a PC and a Mac"><br><b>The same on every computer</b><br>One account for Windows, Mac, Linux and the web.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".github/readme/folders.webp" width="100%" alt="Snippets sorted in folders"><br><b>Sorted in folders</b><br>Drag a snippet to where it belongs.</td>
+    <td width="50%" valign="top"><img src=".github/readme/lock.webp" width="100%" alt="Readable text beside its encrypted form"><br><b>Only you can read them</b><br>Snippets are encrypted before they leave your computer.</td>
+  </tr>
+</table>
 
 ## Install
-- **Chrome, Edge, Brave, Opera**: unzip the Chrome package into a folder you will keep. Open `chrome://extensions`
-  (`edge://extensions` in Edge), turn on Developer mode, choose Load unpacked, pick the folder.
-- **Firefox 140 or newer**: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on, pick the Firefox zip.
-  Firefox removes it on restart until Mozilla has signed it (addons.mozilla.org).
-- **Safari**: needs a Mac with Xcode. Run
-  `xcrun safari-web-extension-packager dist/safari --app-name Snipo --bundle-identifier com.app4arc.snipo --macos-only --copy-resources`
-  then press Run in Xcode, and turn on Safari > Settings > Developer > Allow unsigned extensions.
 
-Pages that are already open work straight away.
+**Windows** 10 or later
 
-## Database
-Supabase project `Snipo` in App4Arc's account (`usvfxwybjdqjiubmrbuc`, Ireland, free plan). Tables are in `supabase/schema.sql`; its address and
-publishable key are in `src/config.js`. The publishable key is meant to be public. Never add a secret key.
+<img src=".github/readme/install-windows.webp" width="100%" alt="1. Open the file. 2. Choose More info, then Run anyway. 3. Sign in or create an account. 4. Add a snippet and type its shortcut.">
 
-## The website
-Everything but the toolbar popup is at https://snipo.app4arc.com/account (`SITE` in `src/config.js`): sign-in, snippets,
-folders, usage, trash and your account. With the extension there, the page is only the screen: `src/bridge.js`, which runs on that site alone, connects it to the
-extension, and the extension encrypts and talks to Supabase. Without the extension (or with one older than 3.2, which still uses the old server), the page runs the
-same `src/lib/vault.js` itself (`site/web.js`), so people can sign in and save snippets anywhere. Either way the page can see your
-snippets while it is open. Its security policy lets it talk to Supabase and nothing else, but whoever can publish to that website
-could change it, so keep the Vercel account safe.
+**Mac** with Apple silicon, macOS 13 or later
 
-## Email codes
-Sign-up and password reset ask for a code from an email. Supabase's built-in email reaches only members of your own Supabase
-team, and on the free plan its wording can't be changed. To send codes to everyone:
-1. Authentication > Emails > SMTP Settings: turn on custom SMTP. For Gmail: host `smtp.gmail.com`, port `465`, username and
-   sender your Gmail address, password a Google app password (needs 2-step verification on).
-2. Authentication > Emails > Templates: paste `supabase/email/confirm-signup.html` into Confirm sign up and
-   `supabase/email/reset-password.html` into Reset password.
-Until then, people can paste the link from the email into the code box.
+<img src=".github/readme/install-mac.webp" width="100%" alt="1. Drag Snipo to Applications and open it. 2. Click Open Anyway in System Settings. 3. Let Snipo type. 4. Sign in, then type a shortcut.">
 
-## How the encryption works
-- The password goes through PBKDF2-SHA-256 (600,000 rounds, OWASP's advice), then HKDF makes two unrelated keys: a login key,
-  which is what Supabase receives as "the password", and a wrap key, which never leaves the computer.
-- A random 256-bit vault key encrypts each snippet (shortcut, name and text) with AES-256-GCM. Each value is bound to its owner and
-  its row, and padded so its exact length doesn't show.
-- The vault key is stored only wrapped: once by the wrap key, once by the recovery key.
-- Row-level security lets each account reach only its own rows.
-- Web pages never receive the snippets. Snipo's own script in the page learns the shortcuts. While the suggestion list is open it
-  also gets the name (or the first 70 characters) of at most six matches, drawn where the page's code can't read it. It gets a
-  full text only when its shortcut is really typed or picked. Password and card fields are skipped.
+**Linux**, 64-bit
 
-What the server can still see: email address, number of snippets, rough sizes, and when they change. A hostile server could also
-hide a snippet or return an older version of it. Losing both the password and the recovery key means the snippets are gone.
+<img src=".github/readme/install-linux.webp" width="100%" alt="1. Pick the file for your Linux: deb for Ubuntu, Debian and Mint, rpm for Fedora and openSUSE. 2. Open it and click Install. 3. Sign in or create an account. 4. Add a snippet and type its shortcut.">
 
-## Folders, trash and usage
-A folder is one more encrypted row, and each snippet's encrypted part says which folder it is in, so the server sees neither names
-nor which rows are folders. Deleting a folder keeps its snippets. A deleted snippet stops working and waits in the trash until it
-is deleted for good; nothing leaves the trash by itself. Usage counts stay on this computer.
+## Good to know
 
-## Suggestion list and toolbar icon
-Typing the start of a shortcut opens a list of matches under the caret. Up and Down choose, Enter or Tab inserts, Esc closes it.
-After a lone `/` nothing is chosen yet, so Enter still sends or breaks the line.
-The toolbar icon is faded wherever Snipo can't work (browser pages, stores, Google Docs and Slides), on sites where it is turned
-off, and while signed out. Hovering over it says why.
+<details><summary><b>New versions</b></summary><br>
 
-## Limits
-A shortcut that starts with / fires only at the start of a line or after a space, bracket or quote, so web addresses stay as typed.
-Shortcuts may start with other characters too. Apps with their own / menu, such as Slack and Notion, open it while you type.
-Google Docs draws its own text, so shortcuts don't expand there; copy from the toolbar button instead. Browsers don't allow
-extensions on their own settings pages or stores. Don't change a user's email in Supabase: the login key is tied to it.
+Snipo asks GitHub every six hours whether there is a new version. If there is, your computer shows a message and Snipo shows a **Download** button. Your snippets stay.
 
-## Tests
-`tests/server.sh` starts Supabase's real login and API servers (Docker, local Postgres 16); `tests/e2e.cjs` runs Chromium,
-`tests/firefox.cjs` runs Firefox.
+</details>
 
-## Website
-`site/` is https://snipo.app4arc.com (App4Arc's Vercel project `snipo-app4arc`, root folder `site`). Pushing to main publishes it. Its first page is Snipo's product page, which lives in App4Arc/App4Arc
-and is passed through by `site/vercel.json`; `/link` is where email links end up. Supabase's
-Site URL should point to it, so email links land on a page that says what to do next. `tests/site.cjs` checks it after `npm i && npm run build`
-in `site/`, and `tests/web.cjs` checks it without the extension. Vercel's own address for it shows nothing (`site/middleware.js`).
+<details><summary><b>Your privacy</b></summary><br>
+
+Your computer encrypts every snippet with a key made from your password, and we never receive that password. We can see your email address and roughly how many snippets you have, but not what they say. Password fields are left alone.
+
+Keep your recovery key: without it and your password, nobody can open your snippets, and that includes us.
+
+</details>
+
+<details><summary><b>For developers</b></summary><br>
+
+How Snipo is built, encrypted and tested is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The desktop apps have [their own page](desktop/README.md).
+
+</details>
+
+<div align="center">
+<br>
+
+<a href="https://app4arc.com"><img src=".github/readme/app4arc.svg" width="44" alt=""></a>
+
+**Developed by [App4Arc](https://app4arc.com)**
+
+[app4arc.com](https://app4arc.com) · [mail@app4arc.com](mailto:mail@app4arc.com) · [Privacy](https://app4arc.com/privacy)
+
+</div>
