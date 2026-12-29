@@ -8,7 +8,7 @@ on:
     inputs:
       release: { description: Publish this version as a release, type: boolean, default: false }
       replace: { description: Replace the release of the same version, type: boolean, default: false }
-      mac: { description: 'Mac machine, if GitHub has none of the newest free', type: string, default: macos-latest }
+      mac: { description: 'Mac machine, if GitHub has none of the newest free', type: string, default: macos-15 }
 permissions:
   contents: read
 concurrency: { group: 'desktop-${{ github.ref }}', cancel-in-progress: true }
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Snipo-Windows, path: desktop/dist/Snipo-Setup-*.exe, if-no-files-found: error }
   mac:
-    runs-on: ${{ inputs.mac || 'macos-latest' }}
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
