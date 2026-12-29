@@ -65,4 +65,4 @@ jobs:
             echo "== $a"; d=$(mktemp -d); timeout 8 google-chrome --app=about:blank --user-data-dir=$d --no-sandbox --password-store=basic --ozone-platform=wayland --no-first-run --enable-logging=stderr $a 2>&1 | grep -v dbus | head -25; echo "exit ${PIPESTATUS[0]}"
           done
           X
-          mkdir -p desktop/bin; sudo env "PATH=$PATH" bash desktop/tests/linux.sh wayland "bash /tmp/try.sh"
+          mkdir -p bin; sudo env "PATH=$PATH" bash tests/linux.sh wayland "bash /tmp/try.sh"
