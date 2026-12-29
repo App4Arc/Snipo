@@ -1,0 +1,5 @@
+
+    <desktop:Extension Category="windows.startupTask" Executable="app\Snipo.exe" EntryPoint="Windows.FullTrustApplication"
+      xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" uap10:Parameters="--hidden">
+      <desktop:StartupTask TaskId="SnipoStartup" Enabled="true" DisplayName="Snipo" />
+    </desktop:Extension>

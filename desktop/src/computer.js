@@ -30,8 +30,8 @@ export function computerSection() {
     box.append(h('fieldset', {}, h('legend', {}, 'On this computer'),
       check('on', 'Replace shortcuts in all apps'),
       check('browsers', 'In web browsers too'),
-      check('atLogin', d.startLabel)),
-    h('p', { class: 'hint' }, `Version ${d.version} (${d.build}). Snipo tells you about new versions.`));
+      d.store ? h('p', {}, h('button', { type: 'button', onclick: () => ask('startupSettings') }, `${d.startLabel}…`)) : check('atLogin', d.startLabel)),
+    h('p', { class: 'hint' }, `Version ${d.version} (${d.build}). ${d.store ? 'The Microsoft Store updates Snipo.' : 'Snipo tells you about new versions.'}`));
   });
   return box;
 }

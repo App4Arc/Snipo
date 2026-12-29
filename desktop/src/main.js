@@ -13,6 +13,7 @@ import { BROWSERS, nice, OWN, TERMINALS } from './apps.js';
 import { findUpdate } from './update.js';
 
 const MAC = process.platform === 'darwin'; const LINUX = process.platform === 'linux';
+const STORE = !!process.windowsStore; // from the Microsoft Store, which updates Snipo and lets Windows start it
 const ORIGIN = 'snipo://app';
 const PAGES = join(import.meta.dirname, 'pages');
 globalThis.fetch = (url, init) => net.fetch(url, init); // follows the system's proxy settings
@@ -38,14 +39,14 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), build: BUILD, allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, atLogin: LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: !!update,
+    on: s.on !== false, store: STORE, atLogin: STORE ? undefined : LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: !!update,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
 const START = MAC ? 'Open at login' : LINUX ? 'Start with the computer' : 'Start with Windows';
 const autostart = () => join(app.getPath('appData'), 'autostart', 'snipo.desktop');
 function setAtLogin(openAtLogin) {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || STORE) return;
   if (!LINUX) app.setLoginItemSettings({ openAtLogin, ...login });
   else if (!openAtLogin) rmSync(autostart(), { force: true });
   else {
@@ -53,6 +54,8 @@ function setAtLogin(openAtLogin) {
     writeFileSync(autostart(), `[Desktop Entry]\nType=Application\nName=Snipo\nIcon=snipo\nExec="${process.execPath}" --ozone-platform=x11 --hidden\nX-GNOME-Autostart-enabled=true\n`);
   }
 }
+// Windows keeps the switch for apps from the Store (assets/store-startup.xml)
+const startupSettings = () => { if (STORE) shell.openExternal('ms-settings:startupapps'); };
 async function setDesktop(patch) {
   if (typeof patch.atLogin === 'boolean') setAtLogin(patch.atLogin);
   if (typeof patch.on === 'boolean') await S.saveSettings({ on: patch.on });
@@ -63,6 +66,7 @@ async function setDesktop(patch) {
 /* ---------- New versions ---------- */
 
 const BUILD = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).buildNumber;
+const UPDATES = app.isPackaged && !STORE;
 let update = null; // { version, build, id, url }
 async function checkUpdate() {
   const found = await findUpdate({ version: app.getVersion(), build: BUILD }).catch(() => null);
@@ -150,7 +154,8 @@ async function menu() {
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
     { label: 'Replace shortcuts', type: 'checkbox', checked: d.on, click: () => setDesktop({ on: !d.on }) },
     { label: `In ${nice(lastApp)}`, type: 'checkbox', visible: !!lastApp && d.on, checked: !paused, click: () => appOn(lastApp, paused) },
-    { label: START, type: 'checkbox', checked: d.atLogin, click: () => setDesktop({ atLogin: !d.atLogin }) },
+    { label: `${START}…`, visible: STORE, click: startupSettings },
+    { label: START, visible: !STORE, type: 'checkbox', checked: d.atLogin, click: () => setDesktop({ atLogin: !d.atLogin }) },
     { type: 'separator' },
     { label: 'Quit Snipo', click: () => app.quit() },
   ]));
@@ -174,7 +179,7 @@ const TABLE = {
   changePassword: V.changePassword, renewRecovery: V.renewRecovery, deleteAccount: V.deleteAccount,
   save: V.save, trash: V.trash, restore: V.restore, remove: V.remove, emptyTrash: V.emptyTrash,
   saveFolder: V.saveFolder, removeFolder: V.removeFolder, usage: V.usage, importAll: V.importAll, saveMode: V.saveMode, setPaused: V.setPaused,
-  desktop, setDesktop, permission: async () => permission(), getUpdate: async () => getUpdate(),
+  desktop, setDesktop, permission: async () => permission(), getUpdate: async () => getUpdate(), startupSettings: async () => startupSettings(),
 };
 ipcMain.handle('ask', async (e, type, data) => {
   if (e.sender !== win?.webContents || !e.senderFrame?.url.startsWith(ORIGIN + '/') || !Object.hasOwn(TABLE, type)) return { ok: false, error: 'Not allowed.' };
@@ -208,7 +213,7 @@ app.on('web-contents-created', (e, c) => {
 
 async function ready() {
   app.setAboutPanelOptions({ applicationName: 'Snipo', applicationVersion: app.getVersion(), version: String(BUILD), copyright: '© 2026 App4Arc', credits: 'Developed by App4Arc\napp4arc.com  ·  mail@app4arc.com', website: 'https://app4arc.com' });
-  if (process.platform === 'win32') app.setAppUserModelId('com.app4arc.snipo');
+  if (process.platform === 'win32' && !STORE) app.setAppUserModelId('com.app4arc.snipo');
   protocol.handle('snipo', serve);
   // No spelling dictionaries fetched from Google
   session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false);
@@ -228,7 +233,7 @@ async function ready() {
   if (hidden && await V.signedIn()) { if (MAC) app.dock.hide(); } else open();
   sync();
   setInterval(sync, 10 * 60_000);
-  if (app.isPackaged || process.env.SNIPO_TEST_LATEST) { checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); }
-  powerMonitor.on('resume', () => setTimeout(() => { sync(); if (app.isPackaged) checkUpdate(); }, 5000));
+  if (UPDATES || process.env.SNIPO_TEST_LATEST) { checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); }
+  powerMonitor.on('resume', () => setTimeout(() => { sync(); if (UPDATES) checkUpdate(); }, 5000));
   if (MAC) { let was = Keys.allowed(); setInterval(() => { if (Keys.allowed() !== was) { was = !was; tell(); } }, 1500); }
 }

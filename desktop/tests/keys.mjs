@@ -34,7 +34,7 @@ function linux(l) {
   if (c === 'ready') { running = true; for (const x of Object.values(lines)) keys.stdin.write(x + '\n'); look.stdin.write('twins\n'); }
 }
 if (LINUX) await wait(2500);
-const keys = start(here(MAC || LINUX ? '../bin/snipo-keys' : '../bin/snipo-keys.exe'), (l) => {
+const keys = start(process.env.SNIPO_KEYS || here(MAC || LINUX ? '../bin/snipo-keys' : '../bin/snipo-keys.exe'), (l) => {
   said.push(l); if (LINUX) linux(l); const [c, n, i] = l.split('\t');
   const t = TEXTS.find((x) => x[0] === i) ?? TEXTS[0]; if (c === 'fire' && t[1] !== null) keys.stdin.write(`insert\t${n}\t${t[2]}\t${t[1]}${spaced ? ' ' : ''}\n`);
 });

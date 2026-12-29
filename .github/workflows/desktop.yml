@@ -33,6 +33,27 @@ jobs:
         with: { name: Pictures-Windows, path: desktop/shots }
       - uses: actions/upload-artifact@v7
         with: { name: Snipo-Windows, path: desktop/dist/Snipo-Setup-*.exe, if-no-files-found: error }
+  # The package for the Microsoft Store. Not part of a release: it is uploaded in Partner Center.
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm run store
+      - name: Install, start, type, uninstall
+        run: node tests/store.mjs
+      - name: Microsoft's own checks
+        if: always()
+        shell: pwsh
+        run: tests/store-check.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: Pictures-Store, path: desktop/shots }
+      - uses: actions/upload-artifact@v7
+        with: { name: Store-Windows, path: desktop/dist/Store-Snipo-*.appx, if-no-files-found: error }
   mac:
     runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 25

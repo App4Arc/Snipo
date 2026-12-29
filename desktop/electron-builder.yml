@@ -23,6 +23,21 @@ nsis:
   perMachine: false
   deleteAppDataOnUninstall: false
   include: assets/installer.nsh
+# npm run store: the package for the Microsoft Store, which signs it. The first three
+# values belong to App4Arc's account there (Partner Center, Product identity).
+appx:
+  identityName: App4Arc.Snipo
+  publisher: CN=App4Arc-Test
+  publisherDisplayName: App4Arc
+  applicationId: Snipo
+  displayName: Snipo
+  backgroundColor: transparent
+  languages: [en-US]
+  minVersion: 10.0.19041.0
+  maxVersionTested: 10.0.26100.0
+  customExtensionsPath: assets/store-startup.xml
+  artifactName: Store-Snipo-${version}.${ext}
+appxManifestCreated: ./store-manifest.mjs
 # The second part counts with buildNumber in package.json, so Linux sees a new package
 publish: null
 linux:

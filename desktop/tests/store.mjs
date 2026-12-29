@@ -1,0 +1,40 @@
+// Installs the Microsoft Store package as Windows would, starts it, types with it and
+// removes it. The copy is signed with a certificate made here; the Store signs the real one.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ps = (s) => execFileSync('pwsh', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; ${s}`], { encoding: 'utf8' }).trim();
+let bad = 0; const ok = (n, v, got = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : got); };
+mkdirSync('shots', { recursive: true });
+const { buildNumber } = JSON.parse(readFileSync('package.json'));
+const made = readdirSync('dist').find((f) => /^Store-.*\.appx$/.test(f));
+const copy = resolve('dist/test-signed.appx'); copyFileSync(join('dist', made), copy);
+const kits = 'C:/Program Files (x86)/Windows Kits/10/bin';
+const signtool = readdirSync(kits).filter((d) => existsSync(join(kits, d, 'x64/signtool.exe'))).sort().map((d) => join(kits, d, 'x64/signtool.exe')).at(-1);
+const publisher = ps(`Add-Type -A System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${copy}'); $r=New-Object IO.StreamReader $z.GetEntry('AppxManifest.xml').Open(); $x=$r.ReadToEnd(); $z.Dispose(); $x | Set-Content shots/AppxManifest.xml; ([xml]$x).Package.Identity.Publisher`);
+const thumb = ps(`$c=New-SelfSignedCertificate -Type Custom -Subject '${publisher}' -KeyUsage DigitalSignature -CertStoreLocation Cert:\\CurrentUser\\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'); Export-Certificate $c -FilePath "$env:TEMP\\snipo-test.cer" | Out-Null; Import-Certificate "$env:TEMP\\snipo-test.cer" -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople | Out-Null; $c.Thumbprint`);
+execFileSync(signtool, ['sign', '/fd', 'SHA256', '/sha1', thumb, copy], { stdio: 'inherit' });
+const powershell = (s) => execFileSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; ${s}`], { encoding: 'utf8', env: { ...process.env, PSModulePath: '' } }).trim();
+powershell(`Add-AppxPackage -Path '${copy}'`);
+const pack = JSON.parse(powershell("Get-AppxPackage *Snipo* | Select Name,Version,PackageFamilyName,InstallLocation,@{n='Status';e={\"$($_.Status)\"}} | ConvertTo-Json"));
+console.log(pack);
+ok('installs', pack.Status === 'Ok'); ok('has the Store number', pack.Version === `1.0.${buildNumber}.0`, pack.Version);
+const start = async (ms) => { powershell(`Start-Process 'shell:AppsFolder\\${pack.PackageFamilyName}!Snipo'`); await wait(ms); };
+await start(15000);
+const list = powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Select -Expand Path');
+ok('runs from the package', list.includes(join(pack.InstallLocation, 'app', 'Snipo.exe')), list);
+ok('the helper runs', list.includes('snipo-keys.exe'), list);
+ok('its window opens', powershell('(Get-Process Snipo | Where MainWindowTitle).MainWindowTitle').includes('Snipo'));
+ok('leaves the old start-up list alone', !powershell('Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run | Out-String').includes('Snipo'));
+const task = powershell(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Out-String; Get-ItemProperty 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Format-List State | Out-String`);
+ok('Windows knows its start-up entry, turned on', /State\s*:\s*2/.test(task), task);
+ps("Add-Type -A System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save((Join-Path (Get-Location) 'shots/store.png'))");
+powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Stop-Process -Force'); await wait(2000);
+// The helper out of the installed package, typing into a real text box
+const typed = spawnSync('node', ['tests/keys.mjs'], { stdio: 'inherit', env: { ...process.env, SNIPO_KEYS: join(pack.InstallLocation, 'app', 'resources', 'snipo-keys.exe') } });
+ok('its helper types', typed.status === 0);
+await start(8000);
+powershell(`Get-AppxPackage ${pack.Name} | Remove-AppxPackage`); await wait(3000);
+ok('uninstalls while running', !existsSync(join(pack.InstallLocation, 'app', 'Snipo.exe')) && !powershell('Get-Process Snipo -EA SilentlyContinue | Select -Expand Name'));
+console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
