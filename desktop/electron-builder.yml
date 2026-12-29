@@ -30,7 +30,7 @@ appx:
   publisher: CN=App4Arc-Test
   publisherDisplayName: App4Arc
   applicationId: Snipo
-  displayName: Snipo
+  displayName: Snipo by App4Arc # must be the name reserved there
   backgroundColor: transparent
   languages: [en-US]
   minVersion: 10.0.19041.0
