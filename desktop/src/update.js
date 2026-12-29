@@ -2,7 +2,8 @@
 import { app } from 'electron';
 import { existsSync } from 'node:fs';
 
-const REPO = 'mahmudulmashrafe/snipo';
+const REPO = 'mahmudulmashrafe/snipo'; // GitHub sends this on to App4Arc/snipo once the project is there
+const FILES = /^https:\/\/github\.com\/(App4Arc|mahmudulmashrafe)\/snipo\/releases\/download\//i;
 const from = (!app.isPackaged && process.env.SNIPO_TEST_LATEST) || `https://api.github.com/repos/${REPO}/releases/latest`;
 export const isNewer = (a, b) => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));
@@ -17,5 +18,5 @@ export async function findUpdate(current) {
   const version = /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
   if (!version || !isNewer(version, current)) return null;
   const url = assets.find((a) => a.name.endsWith(KIND))?.browser_download_url;
-  return url?.startsWith(`https://github.com/${REPO}/releases/download/`) ? { version, url } : null;
+  return url && FILES.test(url) ? { version, url } : null;
 }
