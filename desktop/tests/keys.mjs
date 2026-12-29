@@ -22,16 +22,16 @@ let done = () => {};
 const box = start(window_, (l) => { if (l === 'done') done(); if (l.startsWith('text ')) text = l.slice(5); if (l.startsWith('secret ')) secret = l.slice(7); });
 const order = (s) => new Promise((r) => { done = r; box.stdin.write(s + '\n'); setTimeout(r, 8000); });
 // On Linux the helper asks for what it can't know; here this script stands in for Snipo
-const lines = {}; let kept = '';
+const lines = {}; let kept = '', running = false; // running: the helper is there to be told
 const clip = (text) => (WAYLAND ? spawnSync('wl-copy', [], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }) : spawnSync('xclip', ['-selection', 'clipboard'], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }));
 const paste = () => spawnSync(...(WAYLAND ? ['wl-paste', ['-n']] : ['xclip', ['-selection', 'clipboard', '-o']]), { encoding: 'utf8' }).stdout ?? '';
-const look = LINUX && start(here('../bin/snipo-look'), (l) => { const t = l.split('\t')[0]; if (process.env.SHOW) console.log('   look:', l); if (t !== 'spot') lines[t] = l; keys.stdin.write(l + '\n'); });
+const look = LINUX && start(here('../bin/snipo-look'), (l) => { const t = l.split('\t')[0]; if (process.env.SHOW) console.log('   look:', l); if (t !== 'spot') lines[t] = l; if (running) keys.stdin.write(l + '\n'); });
 function linux(l) {
   const [c, n, text] = l.split('\t'); if (process.env.SHOW) console.log('   keys:', l);
   if (c === 'look') look.stdin.write(l + '\n');
   if (c === 'clip') { kept = paste(); clip(text.replace(/\\n/g, '\n')); keys.stdin.write(`clipped\t${n}\n`); }
   if (c === 'unclip') clip(kept);
-  if (c === 'ready') { for (const x of Object.values(lines)) keys.stdin.write(x + '\n'); look.stdin.write('twins\n'); }
+  if (c === 'ready') { running = true; for (const x of Object.values(lines)) keys.stdin.write(x + '\n'); look.stdin.write('twins\n'); }
 }
 if (LINUX) await wait(2500);
 const keys = start(here(MAC || LINUX ? '../bin/snipo-keys' : '../bin/snipo-keys.exe'), (l) => {

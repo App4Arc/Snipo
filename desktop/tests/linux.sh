@@ -32,9 +32,12 @@ X
   dbus-run-session -- bash -c "openbox & sleep 1; ${2:-node tests/keys.mjs}"; R=$?
   [ $R = 0 ] || grep -iE "keyboard|EE" "$T/x.log" | tail -30
   kill $X
-else
+else # sway refuses to run as root, so the person who called sudo runs it, with seatd to hand out the devices
   printf 'output HEADLESS-1 resolution 1280x800\nseat * hide_cursor 0\ndefault_border none\n' > "$T/sway"
-  unset DISPLAY; export XDG_SESSION_TYPE=wayland WLR_BACKENDS=headless,libinput WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman LIBSEAT_BACKEND=builtin SEATD_VTBOUND=0
-  dbus-run-session -- bash -c "sway --unsupported-gpu -c '$T/sway' >'$T/sway.log' 2>&1 & sleep 3; export WAYLAND_DISPLAY=\$(cd '$T' && ls -d wayland-? | head -1); ${2:-node tests/keys.mjs}; R=\$?; [ \$R = 0 ] || tail -40 '$T/sway.log'; kill %1; exit \$R"; R=$?
+  U=${SUDO_USER:?start it with sudo}; chown -R "$U" "$T" bin; usermod -aG input,video "$U"; chmod 666 /dev/uinput
+  SEATD_VTBOUND=0 seatd -u "$U" >"$T/seatd.log" 2>&1 & S=$!; sleep 1
+  sudo -u "$U" env "PATH=$PATH" "XDG_RUNTIME_DIR=$T" "SHOW=$SHOW" XDG_SESSION_TYPE=wayland WLR_BACKENDS=headless,libinput WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman LIBSEAT_BACKEND=seatd \
+    dbus-run-session -- bash -c "sway --unsupported-gpu -c '$T/sway' >'$T/sway.log' 2>&1 & P=\$!; sleep 3; export WAYLAND_DISPLAY=\$(basename \$(ls -d '$T'/wayland-? | head -1)); ${2:-node tests/keys.mjs}; R=\$?; [ \$R = 0 ] || tail -40 '$T/sway.log' '$T/seatd.log'; kill \$P; exit \$R"; R=$?
+  kill $S
 fi
 exit $R

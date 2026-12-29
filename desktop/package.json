@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "description": "Type a short code in any app and it becomes your full text.",
+  "homepage": "https://snipo.app4arc.mahmudulmashrafe.com",
   "author": "App4Arc",
   "main": "out/main.js",
   "devDependencies": {

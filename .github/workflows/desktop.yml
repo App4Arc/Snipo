@@ -65,10 +65,10 @@ jobs:
       - run: npm ci
       - run: npm run linux
       - name: Type into a real text box (X11)
-        run: sudo env "PATH=$PATH" tests/linux.sh x11
+        run: sudo env "PATH=$PATH" SHOW=1 tests/linux.sh x11
       - name: Type into a real text box (Wayland)
         if: always()
-        run: sudo env "PATH=$PATH" tests/linux.sh wayland
+        run: sudo env "PATH=$PATH" SHOW=1 tests/linux.sh wayland
       - uses: actions/upload-artifact@v4
         with: { name: Snipo-Linux, path: 'desktop/dist/Snipo-*.*', if-no-files-found: error }
   # Only when asked for: Run workflow, with the box ticked. The version comes from desktop/package.json.
