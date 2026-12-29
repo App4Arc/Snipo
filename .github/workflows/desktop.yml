@@ -54,15 +54,49 @@ jobs:
         with: { name: Snipo-Mac, path: desktop/dist/Snipo-*.dmg, if-no-files-found: error }
   linux:
     runs-on: ubuntu-22.04
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -q; sudo apt-get install -y -q sway seatd dbus-x11 libgtk-3-dev linux-modules-extra-$(uname -r)
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: |
-          cat > /tmp/try.sh <<'X'
-          id; env | grep -E "HOME|XDG|WAY"; google-chrome --version
-          for a in "" "--disable-gpu" "--disable-gpu --disable-breakpad --disable-crash-reporter" "--disable-gpu --in-process-gpu" "--disable-gpu --disable-features=Vulkan,UseOzonePlatform"; do
-            echo "== $a"; d=$(mktemp -d); timeout 8 google-chrome --app=about:blank --user-data-dir=$d --no-sandbox --password-store=basic --ozone-platform=wayland --no-first-run --enable-logging=stderr $a 2>&1 | grep -v dbus | head -25; echo "exit ${PIPESTATUS[0]}"
-          done
-          X
-          mkdir -p bin; sudo env "PATH=$PATH" bash tests/linux.sh wayland "bash /tmp/try.sh"
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxkbcommon-dev libatspi2.0-dev libx11-dev libgtk-3-dev at-spi2-core rpm xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-input-libinput openbox xclip x11-xkb-utils sway seatd wl-clipboard dbus-x11 scrot linux-modules-extra-$(uname -r)
+      - run: npm ci
+      - run: npm run linux
+      - name: Installs on other systems
+        run: |
+          cd dist; try() { docker run --rm -v "$PWD:/d:ro" "$1" sh -c "$2; ls -l /opt/Snipo/resources/snipo-keys; ldd /opt/Snipo/snipo /opt/Snipo/resources/snipo-look | grep 'not found' && exit 1; test -g /opt/Snipo/resources/snipo-keys" >"/tmp/$3" 2>&1 && echo "ok   $1" || { echo "FAIL $1"; tail -30 "/tmp/$3"; return 1; }; }
+          D='apt-get update -q; apt-get install -y -q --no-install-recommends /d/Snipo-*.deb'; F='dnf install -y /d/Snipo-*.rpm'
+          p=(); try debian:12 "$D" a & p+=($!); try ubuntu:24.04 "$D" b & p+=($!); try debian:13 "$D" c & p+=($!); try fedora:latest "$F" d & p+=($!)
+          try opensuse/tumbleweed 'zypper -n --no-gpg-checks install /d/Snipo-*.rpm' e & p+=($!)
+          r=0; for i in "${p[@]}"; do wait "$i" || r=1; done; exit $r
+      - name: Install, start, uninstall
+        if: always()
+        run: |
+          sudo apt-get install -y -q ./dist/Snipo-*.deb | tail -3
+          sudo env "PATH=$PATH" tests/linux.sh x11 'sudo -u runner env HOME=/home/runner DISPLAY=$DISPLAY XAUTHORITY= dbus-run-session -- bash tests/installed.sh'
+          sudo apt-get remove -y -q snipo | tail -2; test ! -e /opt/Snipo/snipo; test ! -e /usr/lib/udev/rules.d/60-snipo.rules
+      - name: Type into a real text box (X11)
+        if: always()
+        run: sudo env "PATH=$PATH" tests/linux.sh x11
+      - name: Type into a real text box (Wayland)
+        if: always()
+        run: sudo env "PATH=$PATH" tests/linux.sh wayland
+      - uses: actions/upload-artifact@v4
+        with: { name: Snipo-Linux, path: 'desktop/dist/Snipo-*.*', if-no-files-found: error }
+  # Only when asked for: Run workflow, with the box ticked. The version comes from desktop/package.json.
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: Snipo-*, path: files, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        working-directory: .
+        run: |
+          V=$(node -p "require('./desktop/package.json').version")
+          gh release create "v$V" files/* --target "$GITHUB_SHA" --title "Snipo $V" --notes-file "desktop/releases/$V.md"

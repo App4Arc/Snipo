@@ -36,7 +36,7 @@ else # sway refuses to run as root, so the person who called sudo runs it, with 
   printf 'output HEADLESS-1 resolution 1280x800\nseat * hide_cursor 0\ndefault_border none\n' > "$T/sway"
   U=${SUDO_USER:?start it with sudo}; chown -R "$U" "$T" bin; usermod -aG input,video "$U"; chmod 666 /dev/uinput
   SEATD_VTBOUND=0 seatd -u "$U" >"$T/seatd.log" 2>&1 & S=$!; sleep 1
-  sudo -u "$U" env "PATH=$PATH" "HOME=$T" "XDG_RUNTIME_DIR=$T" "SHOW=$SHOW" XDG_SESSION_TYPE=wayland WLR_BACKENDS=headless,libinput WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman LIBSEAT_BACKEND=seatd \
+  sudo -u "$U" env "PATH=$PATH" "HOME=$T" "XDG_CONFIG_HOME=$T" "XDG_CACHE_HOME=$T" "XDG_RUNTIME_DIR=$T" "SHOW=1" XDG_SESSION_TYPE=wayland WLR_BACKENDS=headless,libinput WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman LIBSEAT_BACKEND=seatd \
     dbus-run-session -- bash -c "sway --unsupported-gpu -c '$T/sway' >'$T/sway.log' 2>&1 & P=\$!; sleep 3; export WAYLAND_DISPLAY=\$(basename \$(ls -d '$T'/wayland-? | head -1)); ${2:-node tests/keys.mjs}; R=\$?; [ \$R = 0 ] || tail -40 '$T/sway.log' '$T/seatd.log'; kill \$P; exit \$R"; R=$?
   kill $S
 fi
