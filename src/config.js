@@ -3,4 +3,4 @@
 export const SUPABASE_URL = 'https://usvfxwybjdqjiubmrbuc.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_Yill0xC0iayjiHFGabUM8g_8TND3RUv';
 // Where people sign in and create accounts (site/). Only this address may talk to the extension.
-export const SITE = 'https://snipo-app4arc.vercel.app';
+export const SITE = 'https://snipo.app4arc.com';

@@ -23,7 +23,7 @@ Supabase project `Snipo` in App4Arc's account (`usvfxwybjdqjiubmrbuc`, Ireland, 
 publishable key are in `src/config.js`. The publishable key is meant to be public. Never add a secret key.
 
 ## The website
-Everything but the toolbar popup is at https://snipo-app4arc.vercel.app/account (`SITE` in `src/config.js`): sign-in, snippets,
+Everything but the toolbar popup is at https://snipo.app4arc.com/account (`SITE` in `src/config.js`): sign-in, snippets,
 folders, usage, trash and your account. With the extension there, the page is only the screen: `src/bridge.js`, which runs on that site alone, connects it to the
 extension, and the extension encrypts and talks to Supabase. Without the extension (or with one older than 3.2, which still uses the old server), the page runs the
 same `src/lib/vault.js` itself (`site/web.js`), so people can sign in and save snippets anywhere. Either way the page can see your
@@ -75,6 +75,6 @@ extensions on their own settings pages or stores. Don't change a user's email in
 `tests/firefox.cjs` runs Firefox.
 
 ## Website
-`site/` is https://snipo-app4arc.vercel.app (App4Arc's Vercel project `snipo-app4arc`, root folder `site`). Pushing to main publishes it. Supabase's
+`site/` is https://snipo.app4arc.com (App4Arc's Vercel project `snipo-app4arc`, root folder `site`). Pushing to main publishes it. Supabase's
 Site URL should point to it, so email links land on a page that says what to do next. `tests/site.cjs` checks it after `npm i && npm run build`
-in `site/`, and `tests/web.cjs` checks it without the extension. Its first address, `snipo-app.vercel.app`, sends visitors on.
+in `site/`, and `tests/web.cjs` checks it without the extension. Its earlier addresses, `snipo-app.vercel.app` and `snipo-app4arc.vercel.app`, send visitors on.
