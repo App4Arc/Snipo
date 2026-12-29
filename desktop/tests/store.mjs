@@ -24,15 +24,15 @@ console.log(pack);
 ok('installs', pack.Status === 'Ok'); ok('has the Store number', pack.Version === `1.0.${buildNumber}.0`, pack.Version);
 const start = async (ms) => { powershell(`Start-Process 'shell:AppsFolder\\${pack.PackageFamilyName}!Snipo'`); await wait(ms); };
 await start(15000);
-const list = powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Select -Expand Path');
+const list = powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Select -Expand Path; exit 0');
 ok('runs from the package', list.includes(join(pack.InstallLocation, 'app', 'Snipo.exe')), list);
 ok('the helper runs', list.includes('snipo-keys.exe'), list);
 ok('its window opens', powershell('(Get-Process Snipo | Where MainWindowTitle).MainWindowTitle').includes('Snipo'));
-ok('leaves the old start-up list alone', !powershell('Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run | Out-String').includes('Snipo'));
-const task = powershell(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Out-String; Get-ItemProperty 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Format-List State | Out-String`);
+ok('leaves the old start-up list alone', !powershell('Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -EA SilentlyContinue | Out-String; exit 0').includes('Snipo'));
+const task = powershell(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Out-String; Get-ItemProperty 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pack.PackageFamilyName}\\SnipoStartup' -EA SilentlyContinue | Format-List State | Out-String; exit 0`);
 ok('Windows knows its start-up entry, turned on', /State\s*:\s*2/.test(task), task);
 ps("Add-Type -A System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save((Join-Path (Get-Location) 'shots/store.png'))");
-powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Stop-Process -Force'); await wait(2000);
+powershell('Get-Process Snipo,snipo-keys -EA SilentlyContinue | Stop-Process -Force; exit 0'); await wait(2000);
 // The helper typing into a real text box: a copy, since Windows starts nothing out of a
 // package from outside, and then the real one, inside the package as Snipo starts it
 const helper = join(pack.InstallLocation, 'app', 'resources', 'snipo-keys.exe'); const twin = join(tmpdir(), 'snipo-keys.exe'); copyFileSync(helper, twin);
