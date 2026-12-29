@@ -54,6 +54,10 @@ const U = 'http://127.0.0.1:9100/account', PASS = 'correct horse battery staple'
   const n = sent.filter((x) => x.includes('grant_type=refresh')).length; await Promise.all([p.reload(), q.reload()]); await p.waitForSelector('ul .item'); await q.waitForSelector('ul .item'); await p.waitForTimeout(1500);
   ok('two tabs renew the sign-in once', sent.filter((x) => x.includes('grant_type=refresh')).length === n + 1 && await p.locator('ul .item').count() === 2 && await q.locator('ul .item').count() === 2);
   await menu(q, 'Sign out'); await q.waitForSelector('h1:text("Sign in")'); await p.waitForSelector('h1:text("Sign in")'); ok('signing out counts for every tab', true); await c.close();
+  // A sign-in from the server Snipo used before
+  c = await b.newContext(); p = watch(await c.newPage()); await p.goto(U); await signIn(p, true); await p.waitForSelector('ul .item');
+  await p.evaluate(() => new Promise((res) => { const access = 'x.' + btoa(JSON.stringify({ iss: 'https://uigkdshyiwcyahiaktrd.supabase.co/auth/v1' })) + '.x'; const r = indexedDB.open('snipo'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite').objectStore('kv'); const g = t.get('account'); g.onsuccess = () => { t.put({ ...g.result, access }, 'account').onsuccess = () => { r.result.close(); res(); }; }; }; }));
+  await p.reload(); await p.waitForSelector('h1:text("Sign in")'); await signIn(p, true); await p.waitForSelector('ul .item'); ok('a sign-in from the old server asks to sign in again', true); await c.close();
   // An extension too old for this page
   c = await b.newContext(); p = watch(await c.newPage()); await p.addInitScript(() => addEventListener('message', (e) => { const l = e.ports[0]; if (!l) return; l.onmessage = ({ data }) => l.postMessage({ n: data.n, ok: true, value: { snippets: null } }); l.postMessage('ready'); }));
   await p.goto(U); await signIn(p); ok('works beside an older extension', !/extension/i.test(await p.textContent('body'))); await c.close();

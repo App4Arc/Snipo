@@ -19,13 +19,13 @@ the icons from `site/icon.svg`.
 Pages that are already open work straight away.
 
 ## Database
-Supabase project `snipo` (`uigkdshyiwcyahiaktrd`, Mumbai, free plan). Tables are in `supabase/schema.sql`; its address and
+Supabase project `Snipo` in App4Arc's account (`usvfxwybjdqjiubmrbuc`, Ireland, free plan). Tables are in `supabase/schema.sql`; its address and
 publishable key are in `src/config.js`. The publishable key is meant to be public. Never add a secret key.
 
 ## The website
 Everything but the toolbar popup is at https://snipo-app4arc.vercel.app/account (`SITE` in `src/config.js`): sign-in, snippets,
 folders, usage, trash and your account. With the extension there, the page is only the screen: `src/bridge.js`, which runs on that site alone, connects it to the
-extension, and the extension encrypts and talks to Supabase. Without the extension (or with one older than 3.1), the page runs the
+extension, and the extension encrypts and talks to Supabase. Without the extension (or with one older than 3.2, which still uses the old server), the page runs the
 same `src/lib/vault.js` itself (`site/web.js`), so people can sign in and save snippets anywhere. Either way the page can see your
 snippets while it is open. Its security policy lets it talk to Supabase and nothing else, but whoever can publish to that website
 could change it, so keep the Vercel account safe.

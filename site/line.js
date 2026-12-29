@@ -1,6 +1,8 @@
+import { SUPABASE_URL } from '#config';
+
 // Where the page gets its work done. With the extension there, over a private line
 // opened by its bridge.js, so that one sign-in serves both. Without it, or with a
-// version too old for this page, in the page itself (web.js).
+// version too old for this page or on another server, in the page itself (web.js).
 const line = await new Promise((resolve) => {
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = () => resolve(port1);
@@ -26,7 +28,7 @@ const askExtension = (type, data = {}) => new Promise((resolve, reject) => {
 export let extension = 'none';
 if (line) {
   extension = 'old';
-  try { if ((await askExtension('view')).folders) extension = 'on'; } catch { /* version 2.1 */ }
+  try { if ((await askExtension('view')).server === SUPABASE_URL) extension = 'on'; } catch { /* version 2.1 */ }
 }
 if (extension === 'on') { // a sign-in left from before the extension was added
   indexedDB.deleteDatabase('snipo');

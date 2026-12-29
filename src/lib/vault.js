@@ -2,6 +2,7 @@
 import * as C from './crypto.js';
 import * as S from './store.js';
 import * as B from './supabase.js';
+import { SUPABASE_URL } from '../config.js';
 const { UserError } = C;
 export { UserError };
 
@@ -39,8 +40,17 @@ async function need() {
   return s;
 }
 
+// Until 2026-12-29 the accounts lived in another Supabase project. A sign-in from there is no use here.
+const MOVED = 'https://uigkdshyiwcyahiaktrd.supabase.co';
+function fromOldServer(access) {
+  try { return JSON.parse(atob(access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iss.startsWith(MOVED); } catch { return false; }
+}
 async function token() {
   const s = await need();
+  if (fromOldServer(s.account.access)) {
+    if (state === s) await forget();
+    throw new UserError('Snipo moved to a new server. Sign in again with the same email and password.');
+  }
   if (s.account.expires - Date.now() > 60_000) return s.account.access;
   // A refresh token works once. Another tab of the website may have used it already.
   refreshing ??= navigator.locks.request('snipo-refresh', async () => {
@@ -365,7 +375,7 @@ export async function view() {
   const s = await load();
   const conf = await S.settings();
   return {
-    mode: conf.mode, paused: conf.paused,
+    server: SUPABASE_URL, mode: conf.mode, paused: conf.paused,
     email: s?.account.email, damaged: s?.damaged ?? 0,
     snippets: s ? live(s).map((x) => ({ ...x, folder: inFolder(s, x.folder) })).sort((a, b) => a.shortcut.localeCompare(b.shortcut)) : null,
     folders: s ? folders(s).map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)) : [],

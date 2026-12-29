@@ -7,7 +7,7 @@ const base = {
   manifest_version: 3,
   name: 'Snipo: text shortcuts',
   short_name: 'Snipo',
-  version: '3.1.1',
+  version: '3.2.0',
   description: 'Type a short code on any page and it becomes your full text. Snippets are encrypted before they leave your computer.',
   icons: { 16: 'icons/16.png', 32: 'icons/32.png', 48: 'icons/48.png', 128: 'icons/128.png' },
   action: { default_popup: 'popup.html', default_title: 'Snipo doesn’t work on this page. If it should, reload the page.', default_icon: { 16: 'icons/off-16.png', 32: 'icons/off-32.png' } },
