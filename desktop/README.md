@@ -26,10 +26,20 @@ change of app. It knows the shortcuts, and gets one text at the moment its short
 The sign-in and vault key, locked with the system's own encryption (Keychain, DPAPI), the encrypted snippets, settings and usage
 counts. With "Stay signed in" off, the first two stay in memory only.
 
+## New versions
+At start and every 6 hours the app asks GitHub for the newest release (`src/update.js`). A newer one is shown in the window, in the
+menu of the tray or menu bar icon, and once as a system message. The button downloads the installer; nothing installs by itself.
+To publish one: raise `version` in `package.json`, describe it in `releases/<version>.md`, push, then run the "Desktop apps" workflow
+with "Publish this version as a release" ticked.
+
+## Browsers
+They are included from the start. With the browser extension in the same browser both would answer a shortcut, so the app says to
+remove one of them.
+
 ## Limits
 - Windows doesn't let Snipo type in apps that run as administrator.
 - In terminals the suggestion list stays closed, since paths start with `/` there. Whole shortcuts still work.
-- Neither app is signed with a paid certificate, so Windows SmartScreen and macOS warn on first start. There are no automatic updates.
+- Neither app is signed with a paid certificate, so Windows SmartScreen and macOS warn on first start.
 
 ## Tests
 `tests/match.c` checks the rules for when a shortcut counts, `tests/keys.mjs` types into a real text box (Windows, Mac, or Wine), `tests/installed.mjs` installs and starts the built app, and

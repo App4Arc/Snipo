@@ -1,5 +1,5 @@
 // Windows: a text box and a password box for keys.mjs. Contents go to standard output;
-// standard input takes "type <ms> <text>", "key <name>..." and "click <box|secret>".
+// standard input takes "type <ms> <text>", "key <name>..." and "click <box|secret|x y>".
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +20,7 @@ static DWORD WINAPI orders(void *x) {
     l[strcspn(l, "\r\n")] = 0;
     if (!strncmp(l, "type ", 5)) { char *t = strchr(l + 5, ' '); int gap = atoi(l + 5); for (t++; *t; t++) { SHORT k = VkKeyScanA(*t); int s = k >> 8 & 1; if (s) vk(VK_SHIFT, 0); vk(k & 255, 0); vk(k & 255, 1); if (s) vk(VK_SHIFT, 1); Sleep(gap); } }
     if (!strncmp(l, "key ", 4)) for (char *k = strtok(l + 4, " "); k; k = strtok(NULL, " ")) { WORD v[5]; int n = 0; char *q = k; for (char *d; (d = strchr(q, '+')); q = d + 1) { *d = 0; v[n++] = named(q); } v[n++] = named(q); for (int i = 0; i < n; i++) vk(v[i], 0); for (int i = n; i--;) vk(v[i], 1); Sleep(40); }
-    if (!strncmp(l, "click ", 6)) { RECT r; GetWindowRect(l[6] == 's' ? p : e, &r); SetCursorPos(r.right - 30, (r.top + r.bottom) / 2); INPUT i[2] = { { .type = INPUT_MOUSE }, { .type = INPUT_MOUSE } }; i[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN; i[1].mi.dwFlags = MOUSEEVENTF_LEFTUP; SendInput(2, i, sizeof *i); }
+    if (!strncmp(l, "click ", 6)) { RECT r; int x, y; GetWindowRect(l[6] == 's' ? p : e, &r); if (sscanf(l + 6, "%d %d", &x, &y) == 2) SetCursorPos(x, y); else SetCursorPos(r.right - 30, (r.top + r.bottom) / 2); INPUT i[2] = { { .type = INPUT_MOUSE }, { .type = INPUT_MOUSE } }; i[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN; i[1].mi.dwFlags = MOUSEEVENTF_LEFTUP; SendInput(2, i, sizeof *i); }
     puts("done"); fflush(stdout);
   }
   ExitProcess(0);

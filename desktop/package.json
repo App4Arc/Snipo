@@ -1,7 +1,7 @@
 {
   "name": "snipo",
   "productName": "Snipo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Type a short code in any app and it becomes your full text.",

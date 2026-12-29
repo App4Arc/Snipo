@@ -30,7 +30,6 @@ const ICONS = {
   newfolder: 'M3.500 6h6l2 2.500h9v10h-17zM12 11v5M9.500 13.500h5',
   plus: 'M12 5v14M5 12h14',
   arrow: 'M9 6l6 6-6 6',
-  copy: 'M9 8.500h10.500v12H9zM15 8.500v-5H4.500v12H9',
   edit: 'M5 19l.8-3.600L16 5.200l2.800 2.800L8.600 18.200z',
 };
 export function icon(name) {

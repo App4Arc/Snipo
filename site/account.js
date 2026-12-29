@@ -9,7 +9,17 @@ import { render } from '#render';
 let view;
 let draft = null;      // the snippet being edited
 let dirty = false;
-let listEl, searchEl, moveErr, copiedEl;
+let listEl, searchEl, moveErr;
+
+// A short message under the account button
+const toast = h('div', { class: 'toast', role: 'status' });
+document.body.append(toast);
+let fading;
+function say(text, button) {
+  clearTimeout(fading);
+  toast.replaceChildren(...[text, button].filter(Boolean));
+  if (text) fading = setTimeout(() => toast.replaceChildren(), button ? 9000 : 5000);
+}
 
 /* ---------- Snippets ---------- */
 
@@ -19,7 +29,6 @@ const go = (hash) => { if (leave()) { dirty = false; if (location.hash !== hash)
 function home() {
   listEl = h('ul', { ondragover: dragOver, ondragleave: () => mark(null), ondrop: drop });
   moveErr = message();
-  copiedEl = h('p', { class: 'copied', role: 'status', hidden: true });
   searchEl = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search snippets', oninput: drawList });
   show(
     h('header', {}, h('a', { class: 'brand', href: '/account', onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go('#'); } }, h('img', { src: '/icon.svg', alt: '' }), 'Snipo'),
@@ -29,7 +38,6 @@ function home() {
         h('div', { class: 'find' }, searchEl,
           h('button', { class: 'main add', 'aria-label': 'New snippet', title: 'New snippet', onclick: () => go('#new') }, icon('plus')),
           h('button', { class: 'main add', 'aria-label': 'New folder', title: 'New folder', onclick: () => go('#folder') }, icon('newfolder'))),
-        copiedEl,
         moveErr, listEl,
         extension !== 'on' && h('p', { class: 'hint' }, extension === 'old'
           ? 'The Snipo extension in this browser is an older version. Update it so that one sign-in works for both.'
@@ -41,26 +49,20 @@ function home() {
 function drawList() {
   listEl.replaceChildren(...tree(view, searchEl.value,
     // A link, because Firefox doesn't let buttons be dragged
-    (s) => [h('a', {
+    (s) => h('a', {
       class: 'item', href: '#' + s.id, 'aria-current': String(s.id === draft?.id), ondragstart: (e) => dragStart(e, s), ondragend: dragEnd,
       onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go('#' + s.id); },
     }, h('span', {}, preview(s)), badge(s.shortcut)),
-    h('button', { class: 'plain copy', 'aria-label': `Copy ${s.shortcut}`, title: 'Copy', onclick: () => copy(s) }, icon('copy'))],
     (f) => h('button', { class: 'plain', 'data-folder': f.id, 'aria-label': `Edit folder ${f.name}`, title: 'Edit folder', onclick: () => go('#folder/' + f.id) }, icon('edit'))));
 }
 
-// Copying puts what the shortcut types on the clipboard. Pasting that back on this
-// page, outside a text box, adds a second snippet with the same text.
+// Copying puts the text on the clipboard and opens a second snippet with it, to be saved.
 let copied = null;
-async function copy(s) {
-  const { text } = render(s.text);
-  moveErr.textContent = '';
-  try { await navigator.clipboard.writeText(text); }
-  catch { moveErr.textContent = 'This browser didn’t allow copying.'; return; }
-  copied = { ...s, plain: text };
-  copiedEl.replaceChildren(badge(s.shortcut), ' copied. Paste it anywhere, or ',
-    h('button', { class: 'link', onclick: duplicate }, 'add a copy here'), '.');
-  copiedEl.hidden = false;
+function copy(s) {
+  navigator.clipboard.writeText(render(s.text).text).catch(() => {});
+  copied = { shortcut: another(s.shortcut), name: s.name, text: s.text, of: s.shortcut };
+  go('#copy');
+  say(view.folders.length ? 'Copied. Choose a folder, then save.' : 'Copied. Check the shortcut, then save.');
 }
 // A free shortcut for the copy. The number goes in front, as in /2home: with
 // /home2, /home would fire first.
@@ -71,36 +73,6 @@ function another(shortcut) {
     if (!clash(next) && !view.snippets.some((s) => s.shortcut === next)) return next;
   }
 }
-let adding = false;
-async function duplicate() {
-  if (adding || !leave()) return;
-  adding = true;
-  moveErr.textContent = '';
-  // Into the folder that is open on the right, or else next to the first one
-  const page = location.hash.startsWith('#folder/') ? location.hash.slice(8) : draft?.folder ?? copied.folder;
-  const { name, text, shortcut } = copied;
-  try {
-    const { id } = await ask('save', { shortcut: another(shortcut), name: name && `${name.slice(0, 93)} (copy)`, text, folder: page });
-    view = await ask('view');
-    copiedEl.hidden = true;
-    dirty = false;
-    go('#' + id);
-    document.getElementById('shortcut')?.select();
-  } catch (x) { moveErr.textContent = x.message; }
-  adding = false;
-}
-const typing = (el) => el.closest?.('input, textarea, select');
-addEventListener('copy', (e) => {
-  if (!draft?.id || typing(e.target) || String(getSelection())) return;
-  e.preventDefault();
-  copy(draft);
-});
-addEventListener('paste', (e) => {
-  if (!copied || typing(e.target) || !document.getElementById('work')) return;
-  if (e.clipboardData.getData('text/plain').replace(/\r\n/g, '\n') !== copied.plain) return;
-  e.preventDefault();
-  duplicate();
-});
 
 // Dragging a snippet onto a folder, or out of one
 let dragged = null;
@@ -145,7 +117,7 @@ async function drop(e) {
   try { await ask('save', { id, shortcut, name, text, folder: to.id }); view = await ask('view'); drawList(); }
   catch (x) { put(from); moveErr.textContent = x.message; }
 }
-function route(note) {
+function route() {
   if (!document.getElementById('work')) return;
   const [id, more] = location.hash.slice(1).split('/');
   draft = null;
@@ -153,20 +125,21 @@ function route(note) {
   else if (id === 'usage') usagePage();
   else if (id === 'trash') trashPage();
   else if (id === 'folder') folderPage(view.folders.find((f) => f.id === more) ?? { name: '' });
+  else if (id === 'copy' && copied) editor(copied);
   else {
-    const s = view.snippets.find((x) => x.id === id) ;
-    if (!s && id !== 'new' && view.snippets.length) homePage(note);
-    else editor(s ?? { shortcut: '/', name: '', text: '', folder: view.folders.some((f) => f.id === more) ? more : '' }, note);
+    const s = view.snippets.find((x) => x.id === id);
+    if (!s && id !== 'new' && view.snippets.length) homePage();
+    else editor(s ?? { shortcut: '/', name: '', text: '', folder: view.folders.some((f) => f.id === more) ? more : '' });
   }
   drawList();
 }
 const work = (...nodes) => { const w = document.getElementById('work'); w.replaceChildren(...nodes.filter(Boolean)); w.scrollTop = 0; };
 
 // What the logo opens
-function homePage(note) {
+function homePage() {
   dirty = false;
   const some = view.snippets.slice(0, 3).flatMap((s, i) => [i > 0 && ' or ', badge(s.shortcut)]);
-  work(h('div', { class: 'stack' }, note, h('h1', {}, 'Try your shortcuts'),
+  work(h('div', { class: 'stack' }, h('h1', {}, 'Try your shortcuts'),
     h('p', {}, 'Type ', some, ' in the box.'),
     tryBox(() => view)));
 }
@@ -181,16 +154,17 @@ function clash(shortcut, id) {
   return '';
 }
 
-function editor(s, note) {
+function editor(s) {
   draft = { ...s };
-  dirty = false;
+  dirty = !!s.of;
   const warn = h('p', { class: 'hint', role: 'status' });
-  const change = (k) => (e) => { draft[k] = e.target.value; dirty = true; status.textContent = ''; warn.textContent = clash(draft.shortcut.trim(), s.id); };
+  const change = (k) => (e) => { draft[k] = e.target.value; dirty = true; warn.textContent = clash(draft.shortcut.trim(), s.id); };
   const sc = h('input', { id: 'shortcut', value: s.shortcut, maxLength: 32, spellcheck: false, autocomplete: 'off', oninput: change('shortcut'),
     // Tab selects the /, and typing a letter would then replace it
     onkeydown: (e) => { if (sc.value === '/' && /^[\p{L}\p{N}]$/u.test(e.key) && !e.ctrlKey && !e.metaKey) sc.setSelectionRange(1, 1); } });
   const name = h('input', { value: s.name, maxLength: 100, oninput: change('name') });
-  const folder = h('select', { onchange: change('folder') }, h('option', { value: '' }, 'None'),
+  const mustChoose = s.of && view.folders.length > 0;
+  const folder = h('select', { onchange: change('folder') }, mustChoose && h('option', { value: '', disabled: true, selected: true }, 'Choose'), h('option', { value: mustChoose ? 'none' : '' }, 'None'),
     view.folders.map((f) => h('option', { value: f.id, selected: f.id === s.folder }, f.name)));
   const text = h('textarea', { value: s.text, maxLength: 20000, oninput: change('text') });
   const put = (code, label) => h('button', {
@@ -198,24 +172,24 @@ function editor(s, note) {
     onclick: () => { text.focus(); text.setRangeText(code, text.selectionStart, text.selectionEnd, 'end'); text.dispatchEvent(new Event('input')); },
   }, label);
   const err = message();
-  const status = h('p', { class: 'done', role: 'status' });
   const save = h('button', {
     class: 'main', type: 'button',
     onclick: async () => {
-      err.textContent = ''; save.disabled = true;
+      err.textContent = ''; say('');
+      if (s.of && mustChoose && !folder.value) { err.textContent = 'Choose a folder for the copy.'; folder.focus(); return; }
+      save.disabled = true;
       try {
-        const { id } = await ask('save', { ...draft, id: s.id });
+        const { id } = await ask('save', { ...draft, folder: draft.folder === 'none' ? '' : draft.folder, id: s.id });
         view = await ask('view');
         dirty = false;
         history.replaceState(null, '', '#' + id);
-        if (s.id !== id) { s = view.snippets.find((x) => x.id === id); draft = { ...s }; del.hidden = dup.hidden = false; title.textContent = 'Edit snippet'; }
-        drawList();
-        status.textContent = 'Saved';
+        if (s.id !== id) { copied = null; route(); } else drawList();
+        say('Saved');
       } catch (x) { err.textContent = x.message; view = await ask('view').catch(() => view); drawList(); }
       save.disabled = false;
     },
   }, 'Save snippet');
-  const dup = h('button', { type: 'button', hidden: !s.id, onclick: () => copy({ ...draft }) }, 'Copy');
+  const dup = h('button', { type: 'button', hidden: !s.id, onclick: () => (dirty ? say('You have unsaved changes. Save first, then copy.') : copy({ ...draft })) }, 'Copy');
   const del = h('button', {
     class: 'push', type: 'button', hidden: !s.id,
     onclick: async () => {
@@ -223,16 +197,16 @@ function editor(s, note) {
         const { id, shortcut } = s;
         await ask('trash', { id });
         view = await ask('view'); dirty = false; history.replaceState(null, '', '#');
-        route(h('p', { class: 'note', role: 'status' }, `${shortcut} is in the trash. `,
-          h('button', { class: 'link', onclick: async (e) => {
-            try { await ask('restore', { id }); view = await ask('view'); go('#' + id); } catch (x) { e.target.parentNode.textContent = x.message; }
-          } }, 'Undo')));
+        route();
+        say(`${shortcut} was deleted.`, h('button', { class: 'link', onclick: async () => {
+          try { await ask('restore', { id }); view = await ask('view'); go('#' + id); say('Restored'); } catch (x) { say(x.message); }
+        } }, 'Undo'));
       }
       catch (x) { err.textContent = x.message; }
     },
   }, 'Delete');
-  const title = h('h1', {}, s.id ? 'Edit snippet' : view.snippets.length ? 'New snippet' : 'Add your first snippet');
-  work(h('div', { class: 'stack' }, note, title,
+  const title = h('h1', {}, s.of ? `Copy of ${s.of}` : s.id ? 'Edit snippet' : view.snippets.length ? 'New snippet' : 'Add your first snippet');
+  work(h('div', { class: 'stack' }, title,
     view.damaged > 0 && h('p', { class: 'error' }, `${view.damaged} of your snippets could not be opened. They were changed or damaged on the server.`),
     h('div', { class: 'three' },
       field('Name (optional)', name),
@@ -242,8 +216,9 @@ function editor(s, note) {
     h('div', {}, field('Text', text),
       h('div', { class: 'row inserts' }, put('{date}', 'Today’s date'), put('{time}', 'Current time'), put('{cursor}', 'Cursor position'))),
     err,
-    h('div', { class: 'row' }, save, dup, status, del)));
-  if (!s.id) name.focus();
+    h('div', { class: 'row' }, save, dup, del)));
+  if (s.of) (mustChoose ? folder : sc).focus();
+  else if (!s.id) name.focus();
 }
 
 /* ---------- Folders, usage, trash ---------- */
@@ -257,13 +232,13 @@ function folderPage(f) {
     form(f.id ? 'Save folder' : 'Create folder', async () => {
       const { id } = await ask('saveFolder', { id: f.id, name: name.value });
       view = await ask('view'); dirty = false;
-      history.replaceState(null, '', '#folder/' + id); route();
+      history.replaceState(null, '', '#folder/' + id); route(); say('Folder saved');
     }, field('Name', name)),
     f.id && h('p', {}, inside === 0 ? 'This folder is empty.' : inside === 1 ? 'It has 1 snippet.' : `It has ${inside} snippets.`),
     f.id && h('div', { class: 'row' }, h('button', { onclick: () => go('#new/' + f.id) }, 'New snippet in this folder'),
       h('button', { class: 'push', onclick: async () => {
         if (inside && !confirm(`Delete the folder ${f.name}? Its snippets stay, outside any folder.`)) return;
-        try { await ask('removeFolder', { id: f.id }); view = await ask('view'); dirty = false; history.replaceState(null, '', '#'); route(); }
+        try { await ask('removeFolder', { id: f.id }); view = await ask('view'); dirty = false; history.replaceState(null, '', '#'); route(); say(`The folder ${f.name} was deleted.`); }
         catch (x) { err.textContent = x.message; }
       } }, 'Delete folder')), err));
   if (!f.id) name.focus();
@@ -285,17 +260,17 @@ async function usagePage() {
 
 function trashPage() {
   const err = message();
-  const act = (type, data) => async () => {
+  const act = (type, data, done) => async () => {
     err.textContent = '';
-    try { await ask(type, data); view = await ask('view'); route(); } catch (x) { err.textContent = x.message; }
+    try { await ask(type, data); view = await ask('view'); route(); say(done); } catch (x) { err.textContent = x.message; }
   };
   work(h('div', { class: 'stack' }, h('div', { class: 'row' }, h('h1', {}, 'Trash'),
-    view.trash.length > 0 && h('button', { class: 'push', onclick: () => confirm(`Delete everything in the trash for good? This can’t be undone.`) && act('emptyTrash')() }, 'Empty trash')),
+    view.trash.length > 0 && h('button', { class: 'push', onclick: () => confirm(`Delete everything in the trash for good? This can’t be undone.`) && act('emptyTrash', {}, 'The trash is empty.')() }, 'Empty trash')),
   err,
   view.trash.length
     ? h('ul', { class: 'rows' }, view.trash.map((s) => h('li', {}, h('span', {}, preview(s)), badge(s.shortcut),
-      h('button', { onclick: act('restore', { id: s.id }) }, 'Restore'),
-      h('button', { onclick: () => confirm(`Delete ${s.shortcut} for good? This can’t be undone.`) && act('remove', { id: s.id })() }, 'Delete for good'))))
+      h('button', { onclick: act('restore', { id: s.id }, `${s.shortcut} was restored.`) }, 'Restore'),
+      h('button', { onclick: () => confirm(`Delete ${s.shortcut} for good? This can’t be undone.`) && act('remove', { id: s.id }, `${s.shortcut} was deleted for good.`)() }, 'Delete for good'))))
     : h('p', {}, 'The trash is empty. Snippets you delete wait here until you delete them for good.')));
 }
 
@@ -359,6 +334,7 @@ function settingsPage() {
 async function start(note) {
   dirty = false;
   copied = null;
+  say('');
   view = await ask('view');
   if (!view.snippets) return signIn(note, () => start());
   home();

@@ -1,7 +1,8 @@
 // Types into a real text box and checks what comes out. Runs on Windows, on a Mac
 // that lets the terminal control it, and on Linux under Wine: xvfb-run -a node tests/keys.mjs
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,5 +53,29 @@ spaced = false; codes('instant'); keys.stdin.write('off\twindow\n'); await clear
 keys.stdin.write('off\n'); await clear();
 // The clipboard comes back
 await type('copied'); await key('ctrl+Home', 'ctrl+shift+End', 'ctrl+c'); await key('BackSpace'); await type('/multi'); await wait(700); await clear(); await key('ctrl+v'); ok('the clipboard is given back', text === 'copied', text);
+// Real browsers, on a page that reports its text box
+const FOUND = (MAC
+  ? [['Google Chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'], ['Microsoft Edge', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']]
+  : [['chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'], ['msedge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe']]).filter(([, file]) => !WINE && existsSync(file));
+let page = '';
+const site = createServer((q, s) => {
+  if (q.method === 'POST') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { page = b; s.end(); }); return; }
+  s.setHeader('content-type', 'text/html; charset=utf-8');
+  s.end('<!doctype html><title>Box</title><style>body{margin:0}textarea{width:100vw;height:100vh;border:0}</style><textarea spellcheck=false></textarea><script>const t=document.querySelector("textarea");let was=null;setInterval(()=>{if(t.value!==was)fetch("/",{method:"POST",body:was=t.value})},40);t.focus()</script>');
+}).listen(0, '127.0.0.1');
+await new Promise((r) => { site.on('listening', r); if (site.listening) r(); });
+for (const [name, file] of FOUND) {
+  page = null;
+  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
+  for (let i = 0; i < 60 && page === null; i++) await wait(500);
+  await wait(2500); await order('click 300 650'); await wait(800);
+  const empty = async () => { await key('ctrl+Home', 'ctrl+shift+End', 'Delete'); said.length = 0; };
+  await type('To /ad now'); ok(`${name}: a shortcut expands`, page === 'To 12 Lake Road, Dhaka now', [page, said]);
+  ok(`${name}: is known by name`, said.includes(`app\t${name}`), said);
+  await empty(); await type('/multi'); await wait(500); ok(`${name}: lines are pasted`, page === 'Dear \n\nBest,\nMash', page);
+  await empty(); await type('/m'); await wait(300); ok(`${name}: the list opens`, said.some((l) => l.startsWith('offer')), said); await key('Return'); await wait(500); ok(`${name}: Enter picks`, page.startsWith('Dear'), page);
+  b.kill(); await wait(1000);
+}
+site.close();
 keys.stdin.end(); await wait(800); ok('stops when Snipo stops', keys.exitCode !== null, keys.exitCode);
 box.kill(); if (WINE) execFileSync('wineserver', ['-k'], { env }); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

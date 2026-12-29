@@ -23,6 +23,7 @@ static void orders(void) {
     if (!strncmp(l, "click ", 6)) {
       __block CGPoint at; BOOL s = l[6] == 's';
       dispatch_sync(dispatch_get_main_queue(), ^{ NSView *v = s ? p : (NSView *)e.enclosingScrollView; NSRect r = [w convertRectToScreen:[v convertRect:v.bounds toView:nil]]; at = CGPointMake(NSMaxX(r) - 30, NSMaxY(NSScreen.screens[0].frame) - NSMidY(r)); });
+      int x, y; if (sscanf(l + 6, "%d %d", &x, &y) == 2) at = CGPointMake(x, y);
       for (int d = 0; d < 2; d++) { CGEventRef v = CGEventCreateMouseEvent(NULL, d ? kCGEventLeftMouseUp : kCGEventLeftMouseDown, at, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, v); CFRelease(v); usleep(30000); }
     }
     puts("done"); fflush(stdout);

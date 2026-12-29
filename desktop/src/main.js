@@ -1,6 +1,6 @@
 // Snipo for Windows and Mac. Accounts, encryption and snippets are the browser
 // extension's own code (../src/lib/vault.js), running here, out of the window's reach.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, powerMonitor, protocol, screen, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, protocol, screen, session, shell, Tray } from 'electron';
 import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as V from '../../src/lib/vault.js';
@@ -9,6 +9,7 @@ import * as S from './store.js';
 import * as Keys from './keys.js';
 import * as List from './list.js';
 import { BROWSERS, nice, OWN, TERMINALS } from './apps.js';
+import { findUpdate } from './update.js';
 
 const MAC = process.platform === 'darwin';
 const ORIGIN = 'snipo://app';
@@ -36,22 +37,41 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.browsers !== false, asked: 'browsers' in s,
+    on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.inBrowsers !== false, asked: 'inBrowsers' in s, update: update?.version,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
 const setAtLogin = (openAtLogin) => { if (app.isPackaged) app.setLoginItemSettings({ openAtLogin, ...login }); };
 async function setDesktop(patch) {
   if (typeof patch.atLogin === 'boolean') setAtLogin(patch.atLogin);
-  for (const k of ['on', 'browsers']) if (typeof patch[k] === 'boolean') await S.saveSettings({ [k]: patch[k] });
+  if (typeof patch.on === 'boolean') await S.saveSettings({ on: patch.on });
+  if (typeof patch.browsers === 'boolean') await S.saveSettings({ inBrowsers: patch.browsers });
   await S.announce();
 }
+
+/* ---------- New versions ---------- */
+
+let update = null; // { version, url }
+async function checkUpdate() {
+  const found = await findUpdate(app.getVersion(), MAC).catch(() => null);
+  if (!found || found.version === update?.version) return;
+  update = found;
+  tell();
+  // The system's own message comes once for each version; the window and the menu keep showing it
+  if ((await S.settings()).told === found.version || !Notification.isSupported()) return;
+  await S.saveSettings({ told: found.version });
+  notification = new Notification({ title: `Snipo ${found.version} is ready`, body: 'Click to download the new version.' });
+  notification.on('click', getUpdate);
+  notification.show();
+}
+let notification; // kept, or the click could get lost
+const getUpdate = () => { if (update) shell.openExternal(update.url); };
 
 /* ---------- Typing in other apps ---------- */
 
 async function teach() { // what the helper should look for, and where
   const s = await S.settings();
-  Keys.send('off', ...OWN, ...s.paused, ...(s.browsers === false ? BROWSERS : []));
+  Keys.send('off', ...OWN, ...s.paused, ...(s.inBrowsers === false ? BROWSERS : []));
   Keys.send('nolist', ...TERMINALS);
   Keys.send('codes', s.mode, ...(s.on === false ? [] : await V.shortcuts()));
 }
@@ -112,6 +132,7 @@ async function menu() {
   tray.setToolTip(!inside ? 'Snipo: signed out' : !d.allowed ? 'Snipo needs your permission' : d.on ? 'Snipo' : 'Snipo is off');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: inside ? 'Open Snipo' : 'Sign in', click: () => open() },
+    { label: `Download Snipo ${d.update}…`, visible: !!d.update, click: getUpdate },
     { label: 'New snippet', visible: inside, click: () => open('#new') },
     { type: 'separator' },
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
@@ -124,7 +145,7 @@ async function menu() {
 }
 async function appOn(name, on) {
   // Turning on one browser when all are off turns on browsers
-  if (on && BROWSERS.includes(name) && (await S.settings()).browsers === false) await S.saveSettings({ browsers: true });
+  if (on && BROWSERS.includes(name) && (await S.settings()).inBrowsers === false) await S.saveSettings({ inBrowsers: true });
   await V.setPaused({ host: name, paused: !on });
 }
 function permission() {
@@ -141,7 +162,7 @@ const TABLE = {
   changePassword: V.changePassword, renewRecovery: V.renewRecovery, deleteAccount: V.deleteAccount,
   save: V.save, trash: V.trash, restore: V.restore, remove: V.remove, emptyTrash: V.emptyTrash,
   saveFolder: V.saveFolder, removeFolder: V.removeFolder, usage: V.usage, importAll: V.importAll, saveMode: V.saveMode, setPaused: V.setPaused,
-  desktop, setDesktop, permission: async () => permission(),
+  desktop, setDesktop, permission: async () => permission(), getUpdate: async () => getUpdate(),
 };
 ipcMain.handle('ask', async (e, type, data) => {
   if (e.sender !== win?.webContents || !e.senderFrame?.url.startsWith(ORIGIN + '/') || !Object.hasOwn(TABLE, type)) return { ok: false, error: 'Not allowed.' };
@@ -191,6 +212,7 @@ async function ready() {
   if (hidden && await V.signedIn()) { if (MAC) app.dock.hide(); } else open();
   sync();
   setInterval(sync, 10 * 60_000);
-  powerMonitor.on('resume', () => setTimeout(sync, 5000));
+  if (app.isPackaged || process.env.SNIPO_TEST_LATEST) { checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); }
+  powerMonitor.on('resume', () => setTimeout(() => { sync(); if (app.isPackaged) checkUpdate(); }, 5000));
   if (MAC) { let was = Keys.allowed(); setInterval(() => { if (Keys.allowed() !== was) { was = !was; tell(); } }, 1500); }
 }
