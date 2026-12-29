@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "description": "Type a short code in any app and it becomes your full text.",
-  "homepage": "https://app4arc.vercel.app/snipo",
+  "homepage": "https://app4arc.com/snipo",
   "author": "App4Arc",
   "main": "out/main.js",
   "desktopName": "snipo.desktop",

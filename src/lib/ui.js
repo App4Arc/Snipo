@@ -79,6 +79,6 @@ export function tree({ snippets, folders }, query, item, extra) {
 }
 export const badge = (shortcut) => h('kbd', {}, shortcut);
 export const show = (...nodes) => document.getElementById('app').replaceChildren(...nodes);
-export const maker = () => h('a', { class: 'maker', href: 'https://app4arc.vercel.app', target: '_blank', rel: 'noopener' }, 'Developed by App4Arc');
+export const maker = () => h('a', { class: 'maker', href: 'https://app4arc.com', target: '_blank', rel: 'noopener' }, 'Developed by App4Arc');
 export const preview = (s) => s.name || s.text.replace(/\s+/g, ' ').slice(0, 90);
 export const matches = (s, q) => `${s.shortcut} ${s.name} ${s.text}`.toLowerCase().includes(q.trim().toLowerCase());
