@@ -59,7 +59,7 @@ await clear(); await type('/m'); await key('Escape'); await key('Return'); ok('E
 await clear(); await type('/m'); await key('BackSpace', 'BackSpace'); ok('erasing closes it', said.at(-1) === 'none' && text === '', said);
 await clear(); await type('/'); await key('Down', 'Down', 'Tab'); await wait(400); ok('arrows choose', text.startsWith('Dear'), text);
 await clear(); await type('/slow'); await wait(2300); ok('no answer: the key is given back', text === '/slow', text);
-await clear(); await type('/zz /a'); await order('click box'); await wait(300); ok('a click is reported', said.at(-1) === 'away', said); keys.stdin.write('close\n');
+await clear(); await type('/zz /a'); await order('click box'); await wait(300); ok('a click is reported', said.at(-1) === 'away', said); keys.stdin.write('close\n'); await wait(200);
 await type('d'); ok('and ends the word', text === '/zz /ad', text);
 await order('click secret'); await wait(300); await type('/ad/m'); ok('password boxes are left alone', secret === '/ad/m', secret);
 await order('click box'); await wait(300);
