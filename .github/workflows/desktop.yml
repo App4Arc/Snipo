@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release: { description: Publish this version as a release, type: boolean, default: false }
+      replace: { description: Replace the release of the same version, type: boolean, default: false }
 permissions:
   contents: read
 concurrency: { group: 'desktop-${{ github.ref }}', cancel-in-progress: true }
@@ -93,8 +94,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: Snipo-*, path: files, merge-multiple: true }
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', REPLACE: '${{ inputs.replace }}' }
         working-directory: .
         run: |
           V=$(node -p "require('./desktop/package.json').version")
+          if [ "$REPLACE" = true ]; then gh release delete "v$V" --cleanup-tag --yes; sleep 5; fi
           gh release create "v$V" files/* --target "$GITHUB_SHA" --title "Snipo $V" --notes-file "desktop/releases/$V.md"
