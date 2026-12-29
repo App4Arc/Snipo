@@ -183,12 +183,21 @@ static void give_up(void) { // with M held: put back what was kept from the app
   replay(0);
   pthread_mutex_unlock(&M); sys_end(); pthread_mutex_lock(&M);
 }
+// When a text was pasted and the person's own clipboard is still to be given back.
+// The app reads it in its own time, a busy browser after half a second. Only the worker uses this.
+static double pasted;
+static void give_back(double after) { // without M
+  if (!pasted) return;
+  while (sys_now() - pasted < after) sys_sleep(10);
+  sys_after_paste(); pasted = 0;
+}
 static void insert(void) { // with M held
   char *text = swap.text; int back = swap.back, erase = swap.erase;
   swap.text = NULL;
   pthread_mutex_unlock(&M);
   // Line breaks typed as Enter would send a chat message, so those are pasted
   int paste = strlen(text) > 200 || strchr(text, '\n') || strchr(text, '\t');
+  if (paste) give_back(.4);
   sys_begin();
   for (int i = 0; i < erase; i++) sys_send(K_BACK, 0);
   if (paste) { sys_paste(text); if (back) sys_sleep(80); } else sys_type(text);
@@ -198,15 +207,7 @@ static void insert(void) { // with M held
   replay(swap.first);
   pthread_mutex_unlock(&M);
   sys_end();
-  if (paste) {
-    // The app reads the clipboard in its own time, a busy browser after half a second.
-    // The next shortcut doesn't have to wait for all of it.
-    for (int i = 0, next = 0; i < 120 && !(next && i >= 40); i++) {
-      sys_sleep(10);
-      pthread_mutex_lock(&M); next = swap.on; pthread_mutex_unlock(&M);
-    }
-    sys_after_paste();
-  }
+  if (paste) pasted = sys_now();
   free(text);
   pthread_mutex_lock(&M);
 }
@@ -236,6 +237,8 @@ static void *worker(void *unused) {
       else { list.spot = s; list.placed = 1; show_list(); }
     } else if (swap.on) { // the app is fetching the text
       pthread_mutex_unlock(&M); sys_sleep(2); pthread_mutex_lock(&M);
+    } else if (pasted) { // meanwhile shortcuts and the list go on
+      pthread_mutex_unlock(&M); if (sys_now() - pasted < 1.2) sys_sleep(10); else give_back(0); pthread_mutex_lock(&M);
     } else pthread_cond_wait(&wake, &M);
   }
   return NULL;

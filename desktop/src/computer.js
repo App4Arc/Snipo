@@ -2,7 +2,7 @@
 import { h } from '#ui';
 import { ask } from './line.js';
 
-// Above the list of snippets: a new version, a missing permission, or, once, that browsers are included
+// Above the list of snippets: a new version or a missing permission
 export function notice() {
   const box = h('div', { class: 'notice stack', hidden: true });
   const button = (text, onclick, main) => h('button', { class: main && 'main', onclick }, text);
@@ -13,10 +13,7 @@ export function notice() {
     parts.push(...(!d.allowed
       ? [h('p', {}, 'Snipo needs your permission to type in other apps. ', d.addByHand
         ? 'Press + in the list that opens, add Snipo from Applications, and choose Override System Protections.' : 'Turn Snipo on in the list that opens.'), button('Open settings', () => ask('permission'), true)]
-      : !d.asked
-        ? [h('p', {}, h('b', {}, 'Snipo works in your browsers too. '), 'If the Snipo extension is in one, remove it there, or both will answer your shortcuts.'), h('div', { class: 'row' },
-          button('OK', () => ask('setDesktop', { browsers: true }), true), button('Not in browsers', () => ask('setDesktop', { browsers: false })))]
-        : []));
+      : []));
     box.replaceChildren(...parts); box.hidden = !parts.length;
   };
   draw();
@@ -32,7 +29,7 @@ export function computerSection() {
       h('span', {}, text, hint && h('small', {}, hint)));
     box.append(h('fieldset', {}, h('legend', {}, 'On this computer'),
       check('on', 'Replace shortcuts in all apps'),
-      check('browsers', 'In web browsers too', 'Turn this off if you use the Snipo extension.'),
+      check('browsers', 'In web browsers too'),
       check('atLogin', d.mac ? 'Open at login' : 'Start with Windows')),
     h('p', { class: 'hint' }, `Version ${d.version}`));
   });

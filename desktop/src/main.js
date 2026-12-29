@@ -37,7 +37,7 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.inBrowsers !== false, asked: 'inBrowsers' in s, update: update?.version,
+    on: s.on !== false, atLogin: app.getLoginItemSettings(login).openAtLogin, browsers: s.inBrowsers !== false, update: update?.version,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };

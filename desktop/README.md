@@ -33,8 +33,7 @@ To publish one: raise `version` in `package.json`, describe it in `releases/<ver
 with "Publish this version as a release" ticked.
 
 ## Browsers
-They are included from the start. With the browser extension in the same browser both would answer a shortcut, so the app says to
-remove one of them.
+They are included from the start. The app replaces the browser extension: with both in one browser, both answer a shortcut.
 
 ## Limits
 - Windows doesn't let Snipo type in apps that run as administrator.

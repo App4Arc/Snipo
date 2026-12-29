@@ -39,9 +39,6 @@ function home() {
           h('button', { class: 'main add', 'aria-label': 'New snippet', title: 'New snippet', onclick: () => go('#new') }, icon('plus')),
           h('button', { class: 'main add', 'aria-label': 'New folder', title: 'New folder', onclick: () => go('#folder') }, icon('newfolder'))),
         moveErr, listEl,
-        extension !== 'on' && h('p', { class: 'hint' }, extension === 'old'
-          ? 'The Snipo extension in this browser is an older version. Update it so that one sign-in works for both.'
-          : 'To type these shortcuts on other websites, add the Snipo extension to this browser.'),
         maker()),
       h('main', { id: 'work' })));
   route();
@@ -60,7 +57,7 @@ function drawList() {
 let copied = null;
 function copy(s) {
   navigator.clipboard.writeText(render(s.text).text).catch(() => {});
-  copied = { shortcut: another(s.shortcut), name: s.name, text: s.text, of: s.shortcut };
+  copied = { shortcut: another(s.shortcut), name: s.name, text: s.text, of: s.shortcut, from: s.id };
   go('#copy');
   say(view.folders.length ? 'Copied. Choose a folder, then save.' : 'Copied. Check the shortcut, then save.');
 }
@@ -190,6 +187,10 @@ function editor(s) {
     },
   }, 'Save snippet');
   const dup = h('button', { type: 'button', hidden: !s.id, onclick: () => (dirty ? say('You have unsaved changes. Save first, then copy.') : copy({ ...draft })) }, 'Copy');
+  // Back to the snippet that was copied
+  const discard = s.of && h('button', {
+    type: 'button', onclick: () => { copied = null; dirty = false; history.replaceState(null, '', '#' + s.from); route(); say('Copy discarded'); },
+  }, 'Discard');
   const del = h('button', {
     class: 'push', type: 'button', hidden: !s.id,
     onclick: async () => {
@@ -216,7 +217,7 @@ function editor(s) {
     h('div', {}, field('Text', text),
       h('div', { class: 'row inserts' }, put('{date}', 'Today’s date'), put('{time}', 'Current time'), put('{cursor}', 'Cursor position'))),
     err,
-    h('div', { class: 'row' }, save, dup, del)));
+    h('div', { class: 'row' }, save, discard, dup, del)));
   if (s.of) (mustChoose ? folder : sc).focus();
   else if (!s.id) name.focus();
 }
@@ -252,7 +253,7 @@ async function usagePage() {
   work(h('div', { class: 'stack' }, h('h1', {}, 'Usage'),
     u.count
       ? h('p', {}, `You used your shortcuts ${n(u.count, 'time', 'times')} and saved typing ${n(u.characters, 'character', 'characters')}.`)
-      : h('p', {}, extension === 'on' ? 'Nothing yet. Type one of your shortcuts on any page and it is counted here.' : 'The Snipo extension counts how often you use each shortcut. Add it to this browser to see that here.'),
+      : h('p', {}, extension === 'on' ? 'Nothing yet. Type one of your shortcuts on any page and it is counted here.' : 'Each computer counts its own use. Open Usage in the Snipo app to see it.'),
     top.length > 0 && h('h2', {}, 'Most used'),
     top.length > 0 && h('ul', { class: 'rows' }, top.map(([s, c]) => h('li', {}, h('span', {}, preview(s)), badge(s.shortcut), h('b', {}, c.toLocaleString())))),
     extension === 'on' && h('p', { class: 'hint' }, `Counted on this computer only${u.since ? `, since ${new Date(u.since).toLocaleDateString(undefined, { dateStyle: 'long' })}` : ''}. The numbers are never sent anywhere.`)));
