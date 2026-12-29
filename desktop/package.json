@@ -19,6 +19,7 @@
   "scripts": {
     "build": "node build.mjs",
     "win": "bash keys/build-win.sh && node build.mjs && electron-builder --win",
+    "linux": "bash keys/build-linux.sh && node build.mjs && electron-builder --linux",
     "mac": "node pack-mac.mjs && bash finish-mac.sh dist/mac/Snipo-mac-unfinished.tar.gz $npm_package_version"
   }
 }

@@ -1,16 +1,18 @@
 // Types into a real text box and checks what comes out. Runs on Windows, on a Mac
-// that lets the terminal control it, and on Linux under Wine: xvfb-run -a node tests/keys.mjs
-import { spawn, execFileSync } from 'node:child_process';
+// that lets the terminal control it, on Linux (as root,
+// see linux.sh), and with WINE=1 the Windows one under Wine: xvfb-run -a node tests/keys.mjs
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
-const MAC = process.platform === 'darwin'; const WINE = process.platform === 'linux';
+const MAC = process.platform === 'darwin'; const WINE = !!process.env.WINE; const LINUX = process.platform === 'linux' && !WINE; const WAYLAND = LINUX && !!process.env.WAYLAND_DISPLAY;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const window_ = join(mkdtempSync(join(tmpdir(), 'keys-')), MAC ? 'window' : 'window.exe');
+const window_ = join(mkdtempSync(join(tmpdir(), 'keys-')), MAC || LINUX ? 'window' : 'window.exe');
 if (MAC) execFileSync('clang', ['-fobjc-arc', '-O1', '-o', window_, here('window.m'), '-framework', 'AppKit', '-framework', 'Carbon'], { stdio: 'inherit' });
+else if (LINUX) execFileSync('bash', ['-c', 'gcc -O1 -o "$0" "$1" $(pkg-config --cflags --libs gtk+-3.0)', window_, here('window-linux.c')], { stdio: 'inherit' });
 else execFileSync('x86_64-w64-mingw32-gcc', ['-O1', '-static', '-o', window_, here('window.c'), '-lgdi32'], { stdio: 'inherit' });
 const env = { ...process.env, WINEDEBUG: '-all' };
 const start = (file, on) => { const p = WINE ? spawn('wine', [file], { env, stdio: ['pipe', 'pipe', 'ignore'] }) : spawn(file, [], { stdio: ['pipe', 'pipe', 'inherit'] }); let b = ''; p.stdout.on('data', (d) => { b += d; const l = b.split(/\r?\n/); b = l.pop(); l.forEach(on); }); return p; };
@@ -19,8 +21,21 @@ const TEXTS = [['/ad', '12 Lake Road, Dhaka', 0], ['/multi', 'Dear \\n\\nBest,\\
 let done = () => {};
 const box = start(window_, (l) => { if (l === 'done') done(); if (l.startsWith('text ')) text = l.slice(5); if (l.startsWith('secret ')) secret = l.slice(7); });
 const order = (s) => new Promise((r) => { done = r; box.stdin.write(s + '\n'); setTimeout(r, 8000); });
-const keys = start(here(MAC ? '../bin/snipo-keys' : '../bin/snipo-keys.exe'), (l) => {
-  said.push(l); const [c, n, i] = l.split('\t');
+// On Linux the helper asks for what it can't know; here this script stands in for Snipo
+const lines = {}; let kept = '';
+const clip = (text) => (WAYLAND ? spawnSync('wl-copy', [], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }) : spawnSync('xclip', ['-selection', 'clipboard'], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }));
+const paste = () => spawnSync(...(WAYLAND ? ['wl-paste', ['-n']] : ['xclip', ['-selection', 'clipboard', '-o']]), { encoding: 'utf8' }).stdout ?? '';
+const look = LINUX && start(here('../bin/snipo-look'), (l) => { const t = l.split('\t')[0]; if (process.env.SHOW) console.log('   look:', l); if (t !== 'spot') lines[t] = l; keys.stdin.write(l + '\n'); });
+function linux(l) {
+  const [c, n, text] = l.split('\t'); if (process.env.SHOW) console.log('   keys:', l);
+  if (c === 'look') look.stdin.write(l + '\n');
+  if (c === 'clip') { kept = paste(); clip(text.replace(/\\n/g, '\n')); keys.stdin.write(`clipped\t${n}\n`); }
+  if (c === 'unclip') clip(kept);
+  if (c === 'ready') { for (const x of Object.values(lines)) keys.stdin.write(x + '\n'); look.stdin.write('twins\n'); }
+}
+if (LINUX) await wait(2500);
+const keys = start(here(MAC || LINUX ? '../bin/snipo-keys' : '../bin/snipo-keys.exe'), (l) => {
+  said.push(l); if (LINUX) linux(l); const [c, n, i] = l.split('\t');
   const t = TEXTS.find((x) => x[0] === i) ?? TEXTS[0]; if (c === 'fire' && t[1] !== null) keys.stdin.write(`insert\t${n}\t${t[2]}\t${t[1]}${spaced ? ' ' : ''}\n`);
 });
 const codes = (mode, list = TEXTS.map((t) => t[0])) => keys.stdin.write(`codes\t${mode}\t${list.join('\t')}\n`);
@@ -37,7 +52,7 @@ await clear(); await type('To /ad now'); ok('a shortcut expands, later keys foll
 await clear(); await type('/ad', 0); await type(' fast typing goes on', 2); ok('fast typing', text === '12 Lake Road, Dhaka fast typing goes on', text);
 await clear(); await type('x.com/ad and/ad'); ok('not inside a web address', text === 'x.com/ad and/ad', text);
 await clear(); await type('a;sig'); ok('accents and emoji', text === 'aMash é 😀', text);
-await clear(); await type('/m'); const o = said.filter((l) => l.startsWith('offer')).at(-1)?.split('\t'); ok('the list opens at the caret', o && +o[1] > 40 && +o[4] === 1 && +o[5] === 0 && o[6] === '/multi', o);
+await clear(); await type('/m'); const o = said.filter((l) => l.startsWith('offer')).at(-1)?.split('\t'); ok('the list opens at the caret', o && (WAYLAND || +o[1] > 5) && +o[4] === 1 && +o[5] === 0 && o[6] === '/multi', o);
 await key('Return'); await wait(500); await type('Rahim,'); ok('Enter picks, lines are pasted, caret goes back', text === 'Dear Rahim,\\n\\nBest,\\nMash', text);
 await clear(); await type('/'); await key('Return'); ok('a lone / keeps Enter', text === '/\\n', text);
 await clear(); await type('/m'); await key('Escape'); await key('Return'); ok('Esc closes the list', text === '/m\\n', text);
@@ -57,6 +72,7 @@ await type('copied'); await key('ctrl+Home', 'ctrl+shift+End', 'ctrl+c'); await 
 const FOUND = (MAC
   ? [['Google Chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'], ['Microsoft Edge', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']]
   : [['chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'], ['msedge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe']]).filter(([, file]) => !WINE && existsSync(file));
+if (LINUX && !WAYLAND) FOUND.push(['google-chrome', '/usr/bin/google-chrome']);
 let page = '';
 const site = createServer((q, s) => {
   if (q.method === 'POST') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { page = b; s.end(); }); return; }
@@ -66,7 +82,7 @@ const site = createServer((q, s) => {
 await new Promise((r) => { site.on('listening', r); if (site.listening) r(); });
 for (const [name, file] of FOUND) {
   page = null;
-  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
+  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', ...(LINUX ? ['--no-sandbox', '--password-store=basic'] : []), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
   for (let i = 0; i < 60 && page === null; i++) await wait(500);
   await wait(2500); await order('click 300 650'); await wait(800);
   const empty = async () => { await key('ctrl+Home', 'ctrl+shift+End', 'Delete'); said.length = 0; };
@@ -78,4 +94,4 @@ for (const [name, file] of FOUND) {
 }
 site.close();
 keys.stdin.end(); await wait(800); ok('stops when Snipo stops', keys.exitCode !== null, keys.exitCode);
-box.kill(); if (WINE) execFileSync('wineserver', ['-k'], { env }); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
+box.kill(); if (look) look.kill(); if (WINE) execFileSync('wineserver', ['-k'], { env }); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

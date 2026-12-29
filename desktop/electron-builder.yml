@@ -23,3 +23,25 @@ nsis:
   deleteAppDataOnUninstall: false
   include: assets/installer.nsh
 publish: null
+linux:
+  target: [{ target: deb, arch: [x64] }, { target: rpm, arch: [x64] }]
+  executableName: snipo
+  icon: assets/icon.png
+  category: Utility
+  maintainer: App4Arc <mail@mahmudulmashrafe.com>
+  vendor: App4Arc
+  synopsis: Type a short code, get the whole text
+  artifactName: Snipo-${version}.${ext}
+  # Under Wayland too: only then may the list of shortcuts sit above other windows
+  executableArgs: ["--ozone-platform=x11"]
+  extraResources: [{ from: bin/snipo-keys, to: snipo-keys }, { from: bin/snipo-look, to: snipo-look }]
+  desktop: { entry: { StartupWMClass: snipo } }
+deb:
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxkbcommon0, xkb-data, libx11-6, x11-xkb-utils, udev]
+  recommends: [libappindicator3-1, wl-clipboard]
+  afterInstall: assets/linux/after-install.sh
+  fpm: [assets/linux/60-snipo.rules=/usr/lib/udev/rules.d/60-snipo.rules, assets/linux/snipo.conf=/usr/lib/modules-load.d/snipo.conf]
+rpm:
+  depends: [gtk3, libnotify, nss, libXScrnSaver, (libXtst or libXtst6), xdg-utils, at-spi2-core, (libuuid or libuuid1), libxkbcommon, xkeyboard-config, libX11, setxkbmap, systemd-udev]
+  afterInstall: assets/linux/after-install.sh
+  fpm: [assets/linux/60-snipo.rules=/usr/lib/udev/rules.d/60-snipo.rules, assets/linux/snipo.conf=/usr/lib/modules-load.d/snipo.conf]

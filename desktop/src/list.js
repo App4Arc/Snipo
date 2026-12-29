@@ -2,13 +2,13 @@
 import { BrowserWindow, ipcMain, screen } from 'electron';
 import { join } from 'node:path';
 
-const MAC = process.platform === 'darwin';
+const MAC = process.platform === 'darwin'; const LINUX = process.platform === 'linux';
 let win = null; let spot = null; let shown = false; let turn = 0;
 
 export function make(url, onPick) {
   win = new BrowserWindow({
     show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, hasShadow: false,
-    width: 380, height: 100, ...(MAC && { type: 'panel' }),
+    width: 380, height: 100, ...(MAC && { type: 'panel' }), ...(LINUX && { type: 'notification' }),
     webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -26,10 +26,13 @@ function place(w, h) {
   win.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h });
   if (!shown) { shown = true; win.showInactive(); }
 }
-// x, y and height as the helper gives them: real pixels on Windows, points on a Mac
+// x, y and height as the helper gives them: real pixels on Windows and Linux, points on a Mac
 export function show({ x, y, h, known }, items, chosen) {
   if (!win) return;
-  if (!known) { ({ x, y } = screen.getCursorScreenPoint()); h = 16; }
+  if (!known && LINUX && process.env.WAYLAND_DISPLAY) { // where the caret or pointer is stays secret there
+    const a = screen.getPrimaryDisplay().workArea; x = a.x + a.width / 2 - 120; y = a.y + a.height * .72; h = 0;
+  } else if (!known) { ({ x, y } = screen.getCursorScreenPoint()); h = 16; }
+  else if (LINUX) { const { scaleFactor: k } = screen.getPrimaryDisplay(); x /= k; y /= k; h /= k; }
   else if (!MAC) {
     const top = screen.screenToDipPoint({ x: Math.round(x), y: Math.round(y) }); const end = screen.screenToDipPoint({ x: Math.round(x), y: Math.round(y + h) });
     ({ x, y } = top); h = end.y - top.y;

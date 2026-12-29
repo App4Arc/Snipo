@@ -1,4 +1,4 @@
-// The part that is the same on Windows and Mac. Three threads:
+// The part that is the same on Windows, Mac and Linux. Three threads:
 //   the system's key events come in through eng_key and must be answered at once,
 //   the worker does everything slow (looking at the text field, pressing keys),
 //   the reader takes commands from the app on standard input, one per line:
@@ -38,14 +38,14 @@ static struct {
   double since; int sent, dropped;
 } swap;
 
-static void say(const char *fmt, ...) {
+void eng_say(const char *fmt, ...) {
   va_list a; va_start(a, fmt);
   pthread_mutex_lock(&OUT);
   vprintf(fmt, a); putchar('\n'); fflush(stdout);
   pthread_mutex_unlock(&OUT);
   va_end(a);
 }
-static char *escaped(const char *s) {
+char *eng_escaped(const char *s) {
   char *o = malloc(strlen(s) * 2 + 1), *p = o;
   for (; *s; s++) {
     if (*s == '\n') { *p++ = '\\'; *p++ = 'n'; } else if (*s == '\t') { *p++ = '\\'; *p++ = 't'; }
@@ -64,7 +64,7 @@ static void unescape(char *s) {
 /* ---------- With M held ---------- */
 
 static void close_list(void) {
-  if (list.open) say("none");
+  if (list.open) eng_say("none");
   list.open = list.want = list.n = list.placed = 0;
 }
 static void clear(void) { typed_n = 0; quiet = 0; close_list(); }
@@ -81,7 +81,7 @@ static void show_list(void) {
   char row[MAX_OFFER * (MAX_CODE * 4 + 2)], one[MAX_CODE * 4 + 1]; row[0] = 0;
   for (int i = 0; i < list.n; i++) { code_text(list.idx[i], one); strcat(row, "\t"); strcat(row, one); }
   list.open = 1;
-  say("offer\t%.1f\t%.1f\t%.1f\t%d\t%d%s", list.spot.x, list.spot.y, list.spot.h, list.spot.found, list.at, row);
+  eng_say("offer\t%.1f\t%.1f\t%.1f\t%d\t%d%s", list.spot.x, list.spot.y, list.spot.h, list.spot.found, list.at, row);
 }
 static void offer(void) {
   int idx[MAX_OFFER], part, n = 0;
@@ -109,6 +109,7 @@ static int listed(char **names, int n, const char *name) {
   for (int i = 0; i < n; i++) if (!strcmp(names[i], name)) return 1;
   return 0;
 }
+int eng_terminal(void) { return app_nolist; }
 static void judge_app(void) { app_off = listed(off, off_n, app); app_nolist = listed(nolist, nolist_n, app); }
 
 /* ---------- From the system ---------- */
@@ -144,7 +145,7 @@ int eng_key(Key k) {
 }
 void eng_click(void) {
   pthread_mutex_lock(&M);
-  if (list.open) say("away"); // perhaps a click on the list itself; the app knows
+  if (list.open) eng_say("away"); // perhaps a click on the list itself; the app knows
   else if (!swap.on) clear();
   pthread_mutex_unlock(&M);
 }
@@ -154,7 +155,7 @@ void eng_app(const char *name) {
   if (!swap.on) clear();
   if (strcmp(app, name)) {
     snprintf(app, sizeof app, "%s", name); judge_app();
-    char *e = escaped(app); say("app\t%s", e); free(e);
+    char *e = eng_escaped(app); eng_say("app\t%s", e); free(e);
   }
   pthread_mutex_unlock(&M);
 }
@@ -196,7 +197,7 @@ static void insert(void) { // with M held
   swap.text = NULL;
   pthread_mutex_unlock(&M);
   // Line breaks typed as Enter would send a chat message, so those are pasted
-  int paste = strlen(text) > 200 || strchr(text, '\n') || strchr(text, '\t');
+  int paste = strlen(text) > 200 || strchr(text, '\n') || strchr(text, '\t') || !sys_types(text);
   if (paste) give_back(.4);
   sys_begin();
   for (int i = 0; i < erase; i++) sys_send(K_BACK, 0);
@@ -224,7 +225,7 @@ static void *worker(void *unused) {
         pthread_mutex_unlock(&M); sys_look(&s); pthread_mutex_lock(&M);
         ok = fits(&s, was, was_n, erase, first);
       }
-      if (ok) { char one[MAX_CODE * 4 + 1]; code_text(swap.index, one); swap.sent = 1; say("fire\t%d\t%s", n, one); } else give_up();
+      if (ok) { char one[MAX_CODE * 4 + 1]; code_text(swap.index, one); swap.sent = 1; eng_say("fire\t%d\t%s", n, one); } else give_up();
     } else if (swap.on && swap.ready) insert();
     else if (swap.on && (swap.dropped || sys_now() - swap.since > 2)) give_up();
     else if (!swap.on && list.want && !list.placed) {
@@ -246,7 +247,7 @@ static void *worker(void *unused) {
 
 /* ---------- Commands ---------- */
 
-static char *next(char **rest) {
+char *eng_next(char **rest) {
   char *s = *rest;
   if (!s) return NULL;
   char *t = strchr(s, '\t');
@@ -257,20 +258,20 @@ static char *next(char **rest) {
 static void names(char ***to, int *n, char *rest) {
   for (int i = 0; i < *n; i++) free((*to)[i]);
   free(*to); *to = NULL; *n = 0;
-  for (char *s; (s = next(&rest));) {
+  for (char *s; (s = eng_next(&rest));) {
     *to = realloc(*to, sizeof(char *) * (size_t)(*n + 1));
     (*to)[(*n)++] = strdup(s);
   }
   judge_app();
 }
 static void command(char *line) {
-  char *rest = line, *cmd = next(&rest);
+  char *rest = line, *cmd = eng_next(&rest);
   if (!strcmp(cmd, "codes")) {
-    char *mode = next(&rest);
+    char *mode = eng_next(&rest);
     clear();
     if (swap.on && !swap.sent) swap.dropped = swap.sent = 1; // its index may mean something else now
     codes.spaced = mode && !strcmp(mode, "space"); codes.count = 0;
-    for (char *s; (s = next(&rest));) {
+    for (char *s; (s = eng_next(&rest));) {
       codes.codes = realloc(codes.codes, sizeof(Code) * (size_t)(codes.count + 1));
       Code *c = &codes.codes[codes.count++];
       c->n = from_utf8(s, c->c, MAX_CODE);
@@ -279,15 +280,15 @@ static void command(char *line) {
   else if (!strcmp(cmd, "nolist")) names(&nolist, &nolist_n, rest);
   else if (!strcmp(cmd, "close")) { if (!swap.on) clear(); }
   else if (!strcmp(cmd, "pick")) {
-    char *i = next(&rest); int row = i ? atoi(i) : -1;
+    char *i = eng_next(&rest); int row = i ? atoi(i) : -1;
     if (list.open && !swap.on && row >= 0 && row < list.n) begin(list.idx[row], list.part, 1, NULL);
   } else if (!strcmp(cmd, "insert") || !strcmp(cmd, "cancel")) {
-    char *n = next(&rest);
+    char *n = eng_next(&rest);
     if (!swap.on || !n || atoi(n) != swap.serial || swap.ready) return;
-    char *back = next(&rest), *text = next(&rest);
+    char *back = eng_next(&rest), *text = eng_next(&rest);
     if (cmd[0] == 'c' || !text) swap.dropped = 1;
     else { swap.back = atoi(back); swap.text = strdup(text); swap.ready = 1; }
-  }
+  } else sys_command(cmd, rest);
   pthread_cond_signal(&wake);
 }
 static void *reader(void *unused) {

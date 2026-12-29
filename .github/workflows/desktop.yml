@@ -9,10 +9,11 @@ on:
       release: { description: Publish this version as a release, type: boolean, default: false }
 permissions:
   contents: read
-concurrency: { group: desktop, cancel-in-progress: true }
+concurrency: { group: 'desktop-${{ github.ref }}', cancel-in-progress: true }
 defaults: { run: { shell: bash, working-directory: desktop } }
 jobs:
   windows:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -32,6 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Snipo-Windows, path: desktop/dist/Snipo-Setup-*.exe, if-no-files-found: error }
   mac:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -50,10 +52,29 @@ jobs:
         with: { name: Pictures-Mac, path: desktop/shots }
       - uses: actions/upload-artifact@v4
         with: { name: Snipo-Mac, path: desktop/dist/Snipo-*.dmg, if-no-files-found: error }
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxkbcommon-dev libatspi2.0-dev libx11-dev libgtk-3-dev at-spi2-core rpm xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-input-libinput openbox xclip x11-xkb-utils sway seatd wl-clipboard dbus-x11 scrot linux-modules-extra-$(uname -r)
+      - run: npm ci
+      - run: npm run linux
+      - name: Type into a real text box (X11)
+        run: sudo env "PATH=$PATH" tests/linux.sh x11
+      - name: Type into a real text box (Wayland)
+        if: always()
+        run: sudo env "PATH=$PATH" tests/linux.sh wayland
+      - uses: actions/upload-artifact@v4
+        with: { name: Snipo-Linux, path: 'desktop/dist/Snipo-*.*', if-no-files-found: error }
   # Only when asked for: Run workflow, with the box ticked. The version comes from desktop/package.json.
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
-    needs: [windows, mac]
+    needs: [windows, mac, linux]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
