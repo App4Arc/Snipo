@@ -4,11 +4,12 @@ import { ask, extension } from './line.js';
 import { download, field, form, input, message, newPassword } from './forms.js';
 import { signIn } from './signin.js';
 import { tryBox } from './try.js';
+import { render } from '#render';
 
 let view;
 let draft = null;      // the snippet being edited
 let dirty = false;
-let listEl, searchEl, moveErr;
+let listEl, searchEl, moveErr, copiedEl;
 
 /* ---------- Snippets ---------- */
 
@@ -18,6 +19,7 @@ const go = (hash) => { if (leave()) { dirty = false; if (location.hash !== hash)
 function home() {
   listEl = h('ul', { ondragover: dragOver, ondragleave: () => mark(null), ondrop: drop });
   moveErr = message();
+  copiedEl = h('p', { class: 'copied', role: 'status', hidden: true });
   searchEl = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search snippets', oninput: drawList });
   show(
     h('header', {}, h('a', { class: 'brand', href: '/account', onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go('#'); } }, h('img', { src: '/icon.svg', alt: '' }), 'Snipo'),
@@ -27,6 +29,7 @@ function home() {
         h('div', { class: 'find' }, searchEl,
           h('button', { class: 'main add', 'aria-label': 'New snippet', title: 'New snippet', onclick: () => go('#new') }, icon('plus')),
           h('button', { class: 'main add', 'aria-label': 'New folder', title: 'New folder', onclick: () => go('#folder') }, icon('newfolder'))),
+        copiedEl,
         moveErr, listEl,
         extension !== 'on' && h('p', { class: 'hint' }, extension === 'old'
           ? 'The Snipo extension in this browser is an older version. Update it so that one sign-in works for both.'
@@ -38,12 +41,66 @@ function home() {
 function drawList() {
   listEl.replaceChildren(...tree(view, searchEl.value,
     // A link, because Firefox doesn't let buttons be dragged
-    (s) => h('a', {
+    (s) => [h('a', {
       class: 'item', href: '#' + s.id, 'aria-current': String(s.id === draft?.id), ondragstart: (e) => dragStart(e, s), ondragend: dragEnd,
       onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go('#' + s.id); },
     }, h('span', {}, preview(s)), badge(s.shortcut)),
+    h('button', { class: 'plain copy', 'aria-label': `Copy ${s.shortcut}`, title: 'Copy', onclick: () => copy(s) }, icon('copy'))],
     (f) => h('button', { class: 'plain', 'data-folder': f.id, 'aria-label': `Edit folder ${f.name}`, title: 'Edit folder', onclick: () => go('#folder/' + f.id) }, icon('edit'))));
 }
+
+// Copying puts what the shortcut types on the clipboard. Pasting that back on this
+// page, outside a text box, adds a second snippet with the same text.
+let copied = null;
+async function copy(s) {
+  const { text } = render(s.text);
+  moveErr.textContent = '';
+  try { await navigator.clipboard.writeText(text); }
+  catch { moveErr.textContent = 'This browser didn’t allow copying.'; return; }
+  copied = { ...s, plain: text };
+  copiedEl.replaceChildren(badge(s.shortcut), ' copied. Paste it anywhere, or ',
+    h('button', { class: 'link', onclick: duplicate }, 'add a copy here'), '.');
+  copiedEl.hidden = false;
+}
+// A free shortcut for the copy. The number goes in front, as in /2home: with
+// /home2, /home would fire first.
+function another(shortcut) {
+  const [, mark, word] = shortcut.match(/^([^\p{L}\p{N}]*)(.*)$/su);
+  for (let n = 2; ; n++) {
+    const next = `${mark}${n}${word}`.slice(0, 32);
+    if (!clash(next) && !view.snippets.some((s) => s.shortcut === next)) return next;
+  }
+}
+let adding = false;
+async function duplicate() {
+  if (adding || !leave()) return;
+  adding = true;
+  moveErr.textContent = '';
+  // Into the folder that is open on the right, or else next to the first one
+  const page = location.hash.startsWith('#folder/') ? location.hash.slice(8) : draft?.folder ?? copied.folder;
+  const { name, text, shortcut } = copied;
+  try {
+    const { id } = await ask('save', { shortcut: another(shortcut), name: name && `${name.slice(0, 93)} (copy)`, text, folder: page });
+    view = await ask('view');
+    copiedEl.hidden = true;
+    dirty = false;
+    go('#' + id);
+    document.getElementById('shortcut')?.select();
+  } catch (x) { moveErr.textContent = x.message; }
+  adding = false;
+}
+const typing = (el) => el.closest?.('input, textarea, select');
+addEventListener('copy', (e) => {
+  if (!draft?.id || typing(e.target) || String(getSelection())) return;
+  e.preventDefault();
+  copy(draft);
+});
+addEventListener('paste', (e) => {
+  if (!copied || typing(e.target) || !document.getElementById('work')) return;
+  if (e.clipboardData.getData('text/plain').replace(/\r\n/g, '\n') !== copied.plain) return;
+  e.preventDefault();
+  duplicate();
+});
 
 // Dragging a snippet onto a folder, or out of one
 let dragged = null;
@@ -151,13 +208,14 @@ function editor(s, note) {
         view = await ask('view');
         dirty = false;
         history.replaceState(null, '', '#' + id);
-        if (s.id !== id) { s = view.snippets.find((x) => x.id === id); draft = { ...s }; del.hidden = false; title.textContent = 'Edit snippet'; }
+        if (s.id !== id) { s = view.snippets.find((x) => x.id === id); draft = { ...s }; del.hidden = dup.hidden = false; title.textContent = 'Edit snippet'; }
         drawList();
         status.textContent = 'Saved';
       } catch (x) { err.textContent = x.message; view = await ask('view').catch(() => view); drawList(); }
       save.disabled = false;
     },
   }, 'Save snippet');
+  const dup = h('button', { type: 'button', hidden: !s.id, onclick: () => copy({ ...draft }) }, 'Copy');
   const del = h('button', {
     class: 'push', type: 'button', hidden: !s.id,
     onclick: async () => {
@@ -184,7 +242,7 @@ function editor(s, note) {
     h('div', {}, field('Text', text),
       h('div', { class: 'row inserts' }, put('{date}', 'Today’s date'), put('{time}', 'Current time'), put('{cursor}', 'Cursor position'))),
     err,
-    h('div', { class: 'row' }, save, status, del)));
+    h('div', { class: 'row' }, save, dup, status, del)));
   if (!s.id) name.focus();
 }
 
@@ -300,6 +358,7 @@ function settingsPage() {
 
 async function start(note) {
   dirty = false;
+  copied = null;
   view = await ask('view');
   if (!view.snippets) return signIn(note, () => start());
   home();

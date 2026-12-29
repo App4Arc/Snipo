@@ -41,6 +41,8 @@ let first;
   ok('the list opens under the caret', b.v && b.y === 222 && b.x === 276 && b.width < 420, b); ok('with names', (await l.textContent('#panel')).includes('/adminAdmin mail'), await l.textContent('#panel')); await l.screenshot({ path: SHOT + '/d-list.png' });
   await l.locator('.row').nth(1).dispatchEvent('mousedown'); await wait(200); ok('a click picks', got().includes('pick\t1'), got());
   says('none'); await wait(200); ok('the list closes', !(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => /list\.html/.test(x.webContents.getURL())).isVisible())));
+  await p.click('ul .item:has(kbd:text-is("/address"))'); await p.click('main >> text="Copy"'); await p.waitForSelector('.copied:visible'); ok('copies', (await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r/g, '') === '12 Lake Road\nDhaka');
+  await p.click('h1'); await p.keyboard.press('Control+v'); await p.waitForSelector('ul kbd >> text=/2address'); ok('pasting adds a copy', await p.locator('ul .item').count() === 4); await p.click('main >> text=Delete'); await p.waitForSelector('.note'); await wait(200);
   const menu = async (t) => { await p.click('header button.face'); await p.click('.menu >> text=' + t); };
   await menu('Usage'); await p.waitForSelector('text=2 times'); ok('counts use', true);
   await menu('Manage your account'); await p.waitForSelector('text=On this computer'); await p.click('text=After pressing Space'); await wait(200); ok('after Space', got().trim().split('\n').at(-1).startsWith('codes\tspace\t/address'), got());

@@ -75,7 +75,7 @@ extensions on their own settings pages or stores. Don't change a user's email in
 `tests/firefox.cjs` runs Firefox.
 
 ## Website
-`site/` is https://snipo-app.vercel.app (Vercel project `snipo`, deployed from files, no Git connection). Supabase's Site URL should
+`site/` is https://snipo-app.vercel.app (Vercel project `snipo`, no Git connection). Supabase's Site URL should
 point to it, so email links land on a page that says what to do next. `tests/site.cjs` checks it after `npm i && npm run build`
-in `site/`. An upload to Vercel needs copies of `src/engine.js`,
-`src/list.js`, `src/lib/ui.js`, `src/lib/render.js` and `src/lib/vault.js` (bundled) in `lib/`. `tests/web.cjs` checks the site without the extension.
+in `site/`. To publish, deploy `site/vercel.json` with a `package.json` whose build script downloads this repository at one commit,
+builds `site/` and moves `dist` up. `tests/web.cjs` checks the site without the extension.

@@ -45,7 +45,10 @@ kbd { flex: none; max-width: 55%; margin-left: auto; padding: 0 9px; overflow: h
 .arrow { width: 16px; height: 16px; }
 [aria-expanded=true] > .arrow { transform: rotate(90deg); }
 .plain { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 0; font-weight: 500; }
-.edit { width: 17px; height: 17px; }
+.edit, .icon.copy { width: 17px; height: 17px; }
+nav li:not(.group) { display: flex; }
+nav li > .item { flex: 1; min-width: 0; }
+.copied kbd { margin: 0; padding: 0 7px; }
 a { color: inherit; text-underline-offset: 3px; }
 h1 { font-size: 21px; line-height: 1.25; font-weight: 700; }
 h2 { font-size: 17px; font-weight: 700; }
@@ -109,6 +112,10 @@ select { width: 100%; height: 40px; padding: 0 8px; background: #fff; border: 1p
 fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 17px; }
 
+@media (hover: hover) {
+  .plain.copy { opacity: 0; }
+  li:hover > .copy, .item:focus-visible + .copy, .item[aria-current=true] + .copy, .copy:focus-visible { opacity: 1; }
+}
 @media (max-width: 720px) {
   .home { grid-template-columns: minmax(0, 1fr); height: auto; }
   nav { border-right: 0; border-bottom: 1px solid #ddd; }
