@@ -28,7 +28,7 @@ linux:
   executableName: snipo
   icon: assets/icon.png
   category: Utility
-  maintainer: App4Arc <mail.app4arc@gmail.com>
+  maintainer: App4Arc <mail@app4arc.com>
   vendor: App4Arc
   synopsis: Type a short code, get the whole text
   artifactName: Snipo-${version}.${ext}
