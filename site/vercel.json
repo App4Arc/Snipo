@@ -3,9 +3,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "snipo-app4arc.vercel.app" }], "destination": "https://snipo.app4arc.com/:path*", "permanent": false }
-  ],
   "headers": [
     {
       "source": "/(.*)",
