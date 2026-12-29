@@ -79,6 +79,19 @@ export function tree({ snippets, folders }, query, item, extra) {
 }
 export const badge = (shortcut) => h('kbd', {}, shortcut);
 export const show = (...nodes) => document.getElementById('app').replaceChildren(...nodes);
-export const maker = () => h('a', { class: 'maker', href: 'https://app4arc.com', target: '_blank', rel: 'noopener' }, 'Developed by App4Arc');
+// App4Arc's four arcs, as on app4arc.com
+const ARCS = [[24.5, '#e8391f'], [18.5, '#ff9db8'], [12.5, '#fff3dc'], [6.5, '#1857f5']];
+export function maker() {
+  const make = (tag, props, ...inside) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
+    el.append(...inside);
+    return el;
+  };
+  const mark = make('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, make('rect', { width: 64, height: 64, rx: 15, fill: '#0b1440' }),
+    ...ARCS.map(([r, stroke]) => make('path', { d: `M${32 - r} 53V38.5a${r} ${r} 0 0 1 ${2 * r} 0V53`, stroke, fill: 'none', 'stroke-width': 4.4 })));
+  return h('div', { class: 'maker' }, mark, h('div', {}, h('p', {}, 'Developed by ', h('b', {}, 'App4Arc')),
+    h('p', {}, h('a', { href: 'https://app4arc.com', target: '_blank', rel: 'noopener' }, 'app4arc.com'), h('a', { href: 'mailto:mail@app4arc.com' }, 'mail@app4arc.com'))));
+}
 export const preview = (s) => s.name || s.text.replace(/\s+/g, ' ').slice(0, 90);
 export const matches = (s, q) => `${s.shortcut} ${s.name} ${s.text}`.toLowerCase().includes(q.trim().toLowerCase());

@@ -51,3 +51,7 @@ for (const f of ['list.html', 'list.css']) cpSync(`src/${f}`, `out/pages/${f}`);
 for (const f of ['icon.png', 'tray.png', 'tray@2x.png', 'trayTemplate.png', 'trayTemplate@2x.png']) cpSync(`assets/${f}`, `out/pages/${f}`);
 cpSync(`${shared}/fonts/next.woff2`, 'out/pages/next.woff2');
 cpSync(`${shared}/fonts/LICENSE.txt`, 'out/pages/next-LICENSE.txt');
+
+// One build number for the update check, Windows and Linux
+const { buildNumber, version } = JSON.parse(readFileSync('package.json')); const builder = readFileSync('electron-builder.yml', 'utf8');
+if (!builder.includes(`buildVersion: "${buildNumber}"`) || builder.split(`--iteration=${buildNumber}"`).length !== 3 || !readFileSync(`releases/${version}.md`, 'utf8').includes(`Build ${buildNumber}\n`)) throw new Error('buildNumber differs between package.json, electron-builder.yml and the release text.');

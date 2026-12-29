@@ -5,7 +5,7 @@ import { join, normalize, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as V from '../../src/lib/vault.js';
 import { render } from '../../src/lib/render.js';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as S from './store.js';
 import * as Keys from './keys.js';
 import * as List from './list.js';
@@ -37,8 +37,8 @@ const newer = (v, major, minor) => { const [a, b = 0] = v.split('.').map(Number)
 async function desktop() {
   const s = await S.settings();
   return {
-    mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, atLogin: LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: update?.version,
+    mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), build: BUILD, allowed: Keys.allowed(), working: Keys.working,
+    on: s.on !== false, atLogin: LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: !!update,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
@@ -62,16 +62,17 @@ async function setDesktop(patch) {
 
 /* ---------- New versions ---------- */
 
-let update = null; // { version, url }
+const BUILD = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).buildNumber;
+let update = null; // { version, build, id, url }
 async function checkUpdate() {
-  const found = await findUpdate(app.getVersion()).catch(() => null);
-  if (!found || found.version === update?.version) return;
+  const found = await findUpdate({ version: app.getVersion(), build: BUILD }).catch(() => null);
+  if (!found || found.id === update?.id) return;
   update = found;
   tell();
   // The system's own message comes once for each version; the window and the menu keep showing it
-  if ((await S.settings()).told === found.version || !Notification.isSupported()) return;
-  await S.saveSettings({ told: found.version });
-  notification = new Notification({ title: `Snipo ${found.version} is ready`, body: 'Click to download the new version.' });
+  if ((await S.settings()).told === found.id || !Notification.isSupported()) return;
+  await S.saveSettings({ told: found.id });
+  notification = new Notification({ title: 'A new version of Snipo is ready', body: 'Click to download it.' });
   notification.on('click', getUpdate);
   notification.show();
 }
@@ -143,7 +144,7 @@ async function menu() {
   tray.setToolTip(!inside ? 'Snipo: signed out' : !d.allowed ? 'Snipo needs your permission' : d.on ? 'Snipo' : 'Snipo is off');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: inside ? 'Open Snipo' : 'Sign in', click: () => open() },
-    { label: `Download Snipo ${d.update}…`, visible: !!d.update, click: getUpdate },
+    { label: 'Download new version…', visible: !!d.update, click: getUpdate },
     { label: 'New snippet', visible: inside, click: () => open('#new') },
     { type: 'separator' },
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
@@ -198,11 +199,15 @@ async function serve(req) {
 }
 app.on('web-contents-created', (e, c) => {
   c.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  c.on('will-navigate', (x) => { if (!x.url.startsWith(ORIGIN + '/')) x.preventDefault(); });
+  c.on('will-navigate', (x) => {
+    if (x.url === 'mailto:mail@app4arc.com') shell.openExternal(x.url);
+    if (!x.url.startsWith(ORIGIN + '/')) x.preventDefault();
+  });
   c.on('will-attach-webview', (x) => x.preventDefault());
 });
 
 async function ready() {
+  app.setAboutPanelOptions({ applicationName: 'Snipo', applicationVersion: app.getVersion(), version: String(BUILD), copyright: '© 2026 App4Arc', credits: 'Developed by App4Arc\napp4arc.com  ·  mail@app4arc.com', website: 'https://app4arc.com' });
   if (process.platform === 'win32') app.setAppUserModelId('com.app4arc.snipo');
   protocol.handle('snipo', serve);
   // No spelling dictionaries fetched from Google

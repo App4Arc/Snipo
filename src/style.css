@@ -58,4 +58,9 @@ ul { max-height: 300px; overflow: auto; margin: 0 -4px; }
 footer { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 9px; font-size: 13.5px; }
 footer .check { overflow-wrap: anywhere; }
 footer .check input { margin-top: 1px; }
-.maker { color: #444; }
+.maker { display: flex; gap: 10px; align-items: center; font-size: 13.5px; line-height: 1.35; color: #555; }
+.maker svg { width: 34px; height: 34px; flex: none; }
+.maker b { font-size: inherit; font-weight: 700; color: #111; }
+.maker p { margin: 0; }
+.maker p:last-child { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.maker a { color: inherit; text-underline-offset: 3px; }

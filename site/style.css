@@ -82,7 +82,12 @@ label small, .hint { display: block; font-size: 14px; font-weight: 400; color: #
 .home { display: grid; grid-template-columns: 310px minmax(0, 1fr); height: calc(100vh - 53px); }
 nav { border-right: 1px solid #ddd; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 nav ul { overflow: auto; flex: 1; }
-.maker { font-size: 14px; color: #555; }
+.maker { display: flex; gap: 10px; align-items: center; font-size: 13.5px; line-height: 1.35; color: #555; }
+.maker svg { width: 34px; height: 34px; flex: none; }
+.maker b { font-size: inherit; font-weight: 700; color: #111; }
+.maker p { margin: 0; }
+.maker p:last-child { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.maker a { color: inherit; text-underline-offset: 3px; }
 .gate .maker { margin-top: 14px; }
 .find { display: flex; gap: 8px; }
 .find input { min-width: 0; }

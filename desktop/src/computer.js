@@ -9,7 +9,7 @@ export function notice() {
   const draw = async () => {
     const d = await ask('desktop');
     const parts = d.update
-      ? [h('p', {}, h('b', {}, `Snipo ${d.update} is ready. `), `You have ${d.version}.`), button('Download update', () => ask('getUpdate'), true)] : [];
+      ? [h('p', {}, h('b', {}, 'A new version of Snipo is ready.'), ' Your snippets and settings stay.'), button('Download update', () => ask('getUpdate'), true)] : [];
     parts.push(...(!d.allowed
       ? [h('p', {}, 'Snipo needs your permission to type in other apps. ', d.addByHand
         ? 'Press + in the list that opens, add Snipo from Applications, and choose Override System Protections.' : 'Turn Snipo on in the list that opens.'), button('Open settings', () => ask('permission'), true)]
@@ -31,7 +31,7 @@ export function computerSection() {
       check('on', 'Replace shortcuts in all apps'),
       check('browsers', 'In web browsers too'),
       check('atLogin', d.startLabel)),
-    h('p', { class: 'hint' }, `Version ${d.version}`));
+    h('p', { class: 'hint' }, `Version ${d.version} (${d.build}). Snipo tells you about new versions.`));
   });
   return box;
 }
