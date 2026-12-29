@@ -33,7 +33,7 @@ X
   [ $R = 0 ] || grep -iE "keyboard|EE" "$T/x.log" | tail -30
   kill $X
 else # sway refuses to run as root, so the person who called sudo runs it, with seatd to hand out the devices
-  printf 'output HEADLESS-1 resolution 1280x800\nseat * hide_cursor 0\ndefault_border none\n' > "$T/sway"
+  printf 'output HEADLESS-1 resolution 1280x800\nseat * hide_cursor 0\ndefault_border none\nfor_window [app_id=".*hrome.*"] fullscreen enable, focus\n' > "$T/sway"
   U=${SUDO_USER:?start it with sudo}; chown -R "$U" "$T" bin; usermod -aG input,video "$U"; chmod 666 /dev/uinput
   SEATD_VTBOUND=0 seatd -u "$U" >"$T/seatd.log" 2>&1 & S=$!; sleep 1
   sudo -u "$U" env "PATH=$PATH" "HOME=$T" "XDG_CONFIG_HOME=$T" "XDG_CACHE_HOME=$T" "XDG_RUNTIME_DIR=$T" "SHOW=1" XDG_SESSION_TYPE=wayland WLR_BACKENDS=headless,libinput WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman LIBSEAT_BACKEND=seatd \
