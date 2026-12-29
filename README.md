@@ -75,6 +75,7 @@ extensions on their own settings pages or stores. Don't change a user's email in
 `tests/firefox.cjs` runs Firefox.
 
 ## Website
-`site/` is https://snipo.app4arc.com (App4Arc's Vercel project `snipo-app4arc`, root folder `site`). Pushing to main publishes it. Supabase's
+`site/` is https://snipo.app4arc.com (App4Arc's Vercel project `snipo-app4arc`, root folder `site`). Pushing to main publishes it. Its first page is Snipo's product page, which lives in App4Arc/App4Arc
+and is passed through by `site/vercel.json`; `/link` is where email links end up. Supabase's
 Site URL should point to it, so email links land on a page that says what to do next. `tests/site.cjs` checks it after `npm i && npm run build`
 in `site/`, and `tests/web.cjs` checks it without the extension. Vercel's own address for it shows nothing (`site/middleware.js`).

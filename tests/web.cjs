@@ -44,9 +44,9 @@ const U = 'http://127.0.0.1:9100/account', PASS = 'correct horse battery staple'
   await p.click('main >> text=Delete'); await p.waitForSelector('.toast:has-text("deleted")'); await open('/2ad1'); await p.click('main >> text=Delete'); await p.waitForFunction(() => document.querySelectorAll('ul .item').length === 1);
   await p.route('**/rest/v1/snippets*', (r) => r.abort()); await p.dragAndDrop('ul .item', '.fold:has-text("Private")'); await p.waitForSelector('nav .error:not(:empty)'); ok('a move that fails goes back', await inside('Bills') === '/ad1'); await p.unroute('**/rest/v1/snippets*');
   await p.reload(); await p.waitForSelector('ul .item'); ok('stays signed in when reloaded', true);
-  await p.goto(U.replace('account', '')); await p.click('a.brand'); await p.waitForSelector('ul .item'); ok('and so does the logo on the front page', p.url() === U);
+  await p.goto(U.replace('account', 'link')); await p.click('a.brand'); await p.waitForSelector('ul .item'); ok('and so does the logo on the page for email links', p.url() === U);
   await p.close(); p = watch(await c.newPage()); await p.goto(U); await p.waitForSelector('h1:text("Sign in")'); ok('signed out once the tab closes, by default', true);
-  await p.click('a.brand'); await p.waitForSelector('h1:text("Sign in")'); await p.goto(U.replace('account', '')); await p.click('a.brand'); await p.waitForSelector('h1:text("Sign in")'); ok('signed out, the logo leads to sign in', p.url() === U);
+  await p.click('a.brand'); await p.waitForSelector('h1:text("Sign in")'); await p.goto(U.replace('account', 'link')); await p.click('a.brand'); await p.waitForSelector('h1:text("Sign in")'); ok('signed out, the logo leads to sign in', p.url() === U);
   await signIn(p, true); await p.close(); p = watch(await c.newPage()); await p.goto(U); await p.waitForSelector('ul .item'); ok('stays signed in when asked to', true);
   const q = watch(await c.newPage()); await q.goto(U); await q.waitForSelector('ul .item'); await add(q, '/two', 'Second'); await p.waitForSelector('ul kbd >> text=/two'); ok('another tab shows the change', true);
   // Both tabs find their token expired; it can be renewed only once
