@@ -8,6 +8,7 @@
   "homepage": "https://snipo.app4arc.mahmudulmashrafe.com",
   "author": "App4Arc",
   "main": "out/main.js",
+  "desktopName": "snipo.desktop",
   "devDependencies": {
     "@electron/asar": "^4.3.4",
     "@electron/fuses": "^2.1.3",

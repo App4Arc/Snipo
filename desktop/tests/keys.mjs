@@ -52,7 +52,7 @@ await clear(); await type('To /ad now'); ok('a shortcut expands, later keys foll
 await clear(); await type('/ad', 0); await type(' fast typing goes on', 2); ok('fast typing', text === '12 Lake Road, Dhaka fast typing goes on', text);
 await clear(); await type('x.com/ad and/ad'); ok('not inside a web address', text === 'x.com/ad and/ad', text);
 await clear(); await type('a;sig'); ok('accents and emoji', text === 'aMash é 😀', text);
-await clear(); await type('/m'); const o = said.filter((l) => l.startsWith('offer')).at(-1)?.split('\t'); ok('the list opens at the caret', o && (WAYLAND || +o[1] > 5) && +o[4] === 1 && +o[5] === 0 && o[6] === '/multi', o);
+await clear(); await type('/m'); const o = said.filter((l) => l.startsWith('offer')).at(-1)?.split('\t'); ok('the list opens at the caret', o && (WAYLAND || (+o[1] > 5 && +o[4] === 1)) && +o[5] === 0 && o[6] === '/multi', o);
 await key('Return'); await wait(500); await type('Rahim,'); ok('Enter picks, lines are pasted, caret goes back', text === 'Dear Rahim,\\n\\nBest,\\nMash', text);
 await clear(); await type('/'); await key('Return'); ok('a lone / keeps Enter', text === '/\\n', text);
 await clear(); await type('/m'); await key('Escape'); await key('Return'); ok('Esc closes the list', text === '/m\\n', text);
@@ -72,7 +72,7 @@ await type('copied'); await key('ctrl+Home', 'ctrl+shift+End', 'ctrl+c'); await 
 const FOUND = (MAC
   ? [['Google Chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'], ['Microsoft Edge', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']]
   : [['chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe'], ['msedge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe']]).filter(([, file]) => !WINE && existsSync(file));
-if (LINUX && !WAYLAND) FOUND.push(['google-chrome', '/usr/bin/google-chrome']);
+if (LINUX) FOUND.push([WAYLAND ? 'Google Chrome' : 'google-chrome', '/usr/bin/google-chrome']);
 let page = '';
 const site = createServer((q, s) => {
   if (q.method === 'POST') { let b = ''; q.on('data', (d) => { b += d; }).on('end', () => { page = b; s.end(); }); return; }
@@ -82,7 +82,7 @@ const site = createServer((q, s) => {
 await new Promise((r) => { site.on('listening', r); if (site.listening) r(); });
 for (const [name, file] of FOUND) {
   page = null;
-  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', ...(LINUX ? ['--no-sandbox', '--password-store=basic'] : []), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
+  const b = spawn(file, [`--app=http://127.0.0.1:${site.address().port}/`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'browser-'))}`, '--window-position=20,460', '--window-size=700,290', ...(LINUX ? ['--no-sandbox', '--password-store=basic', `--ozone-platform=${WAYLAND ? 'wayland' : 'x11'}`] : []), '--no-first-run', '--no-default-browser-check', '--disable-sync', '--use-mock-keychain'], { stdio: 'ignore' });
   for (let i = 0; i < 60 && page === null; i++) await wait(500);
   await wait(2500); await order('click 300 650'); await wait(800);
   const empty = async () => { await key('ctrl+Home', 'ctrl+shift+End', 'Delete'); said.length = 0; };

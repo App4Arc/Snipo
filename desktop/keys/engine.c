@@ -150,15 +150,14 @@ void eng_click(void) {
   pthread_mutex_unlock(&M);
 }
 void eng_moved(void) { pthread_mutex_lock(&M); if (!swap.on) clear(); pthread_mutex_unlock(&M); }
-void eng_app(const char *name) {
-  pthread_mutex_lock(&M);
+static void in_front(const char *name) {
   if (!swap.on) clear();
   if (strcmp(app, name)) {
     snprintf(app, sizeof app, "%s", name); judge_app();
     char *e = eng_escaped(app); eng_say("app\t%s", e); free(e);
   }
-  pthread_mutex_unlock(&M);
 }
+void eng_app(const char *name) { pthread_mutex_lock(&M); in_front(name); pthread_mutex_unlock(&M); }
 
 /* ---------- The worker ---------- */
 
@@ -278,6 +277,7 @@ static void command(char *line) {
     }
   } else if (!strcmp(cmd, "off")) names(&off, &off_n, rest);
   else if (!strcmp(cmd, "nolist")) names(&nolist, &nolist_n, rest);
+  else if (!strcmp(cmd, "front")) { char *name = eng_next(&rest); in_front(name ? name : ""); } // Linux: snipo-look knows it
   else if (!strcmp(cmd, "close")) { if (!swap.on) clear(); }
   else if (!strcmp(cmd, "pick")) {
     char *i = eng_next(&rest); int row = i ? atoi(i) : -1;
