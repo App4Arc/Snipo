@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://app4arc.com/sitemap.xml
+Sitemap: https://snipo.app4arc.com/sitemap.xml
