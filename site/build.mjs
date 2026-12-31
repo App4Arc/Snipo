@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 const from = (path) => (existsSync('lib') ? `./lib/${path.split('/').pop()}` : `../src/${path}`);
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist', { recursive: true });
-for (const f of ['link.html', 'account.html', 'style.css', 'icon.svg']) cpSync(f, `dist/${f}`);
+for (const f of ['link.html', 'account.html', 'style.css', 'icon.svg', 'robots.txt']) cpSync(f, `dist/${f}`);
 cpSync('node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2', 'dist/next.woff2');
 await build({
   entryPoints: ['link.js', 'account.js'], outdir: 'dist', bundle: true, format: 'esm', minify: true,
