@@ -56,6 +56,8 @@ await clear(); await type('/m'); const o = said.filter((l) => l.startsWith('offe
 await key('Return'); await wait(500); await type('Rahim,'); ok('Enter picks, lines are pasted, caret goes back', text === 'Dear Rahim,\\n\\nBest,\\nMash', text);
 await clear(); await type('/'); await key('Return'); ok('a lone / keeps Enter', text === '/\\n', text);
 await clear(); await type('/m'); await key('Escape'); await key('Return'); ok('Esc closes the list', text === '/m\\n', text);
+await clear(); await type('/m'); said.length = 0; codes('instant'); await wait(300); ok('a sync leaves the list open', !said.includes('none'), said); await type('u'); ok('and the word goes on', said.at(-1)?.endsWith('\t/multi'), said); await key('Escape');
+await clear(); keys.stdin.write('list\toff\n'); await type('/m'); ok('no list when it is turned off', !said.some((l) => l.startsWith('offer')), said); await clear(); await type('/ad'); ok('shortcuts work without it', text === '12 Lake Road, Dhaka', text); keys.stdin.write('list\ton\n');
 await clear(); await type('/m'); await key('BackSpace', 'BackSpace'); ok('erasing closes it', said.at(-1) === 'none' && text === '', said);
 await clear(); await type('/'); await key('Down', 'Down', 'Tab'); await wait(400); ok('arrows choose', text.startsWith('Dear'), text);
 await clear(); await type('/slow'); await wait(2300); ok('no answer: the key is given back', text === '/slow', text);

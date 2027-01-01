@@ -13,6 +13,7 @@
 #define MINE 0x534E4950 // marks the keys we press ourselves
 
 static HWND front, focus;
+static HHOOK keys_hook, mouse_hook; static DWORD seen; // when the hooks last saw anything
 static int shift_l, shift_r, ctrl_l, ctrl_r; // held by hand, not by us
 
 static int down(int vk) { return GetAsyncKeyState(vk) < 0; }
@@ -47,6 +48,7 @@ static DWORD follow(void) { // tells the engine about a new app or field; return
 
 static LRESULT CALLBACK on_key(int code, WPARAM wp, LPARAM lp) {
   const KBDLLHOOKSTRUCT *k = (const KBDLLHOOKSTRUCT *)lp;
+  seen = GetTickCount();
   if (code != HC_ACTION || k->dwExtraInfo == MINE) return CallNextHookEx(NULL, code, wp, lp);
   int press = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN, vk = (int)k->vkCode;
   switch (vk) {
@@ -93,8 +95,24 @@ static LRESULT CALLBACK on_key(int code, WPARAM wp, LPARAM lp) {
   return keep ? 1 : CallNextHookEx(NULL, code, wp, lp);
 }
 static LRESULT CALLBACK on_mouse(int code, WPARAM wp, LPARAM lp) {
+  seen = GetTickCount();
   if (code == HC_ACTION && (wp == WM_LBUTTONDOWN || wp == WM_RBUTTONDOWN || wp == WM_MBUTTONDOWN)) eng_click();
   return CallNextHookEx(NULL, code, wp, lp);
+}
+
+static int hook(void) {
+  HHOOK k = SetWindowsHookExW(WH_KEYBOARD_LL, on_key, GetModuleHandleW(NULL), 0), m = SetWindowsHookExW(WH_MOUSE_LL, on_mouse, GetModuleHandleW(NULL), 0);
+  if (k) { if (keys_hook) UnhookWindowsHookEx(keys_hook); keys_hook = k; }
+  if (m) { if (mouse_hook) UnhookWindowsHookEx(mouse_hook); mouse_hook = m; }
+  seen = GetTickCount();
+  return k != NULL;
+}
+// Windows drops a hook without a word when the computer was too busy to answer in time.
+// The person did something the hooks didn't see: put them back.
+static void CALLBACK check(HWND w, UINT m, UINT_PTR id, DWORD now) {
+  (void)w; (void)m; (void)id; (void)now;
+  LASTINPUTINFO i = { .cbSize = sizeof i };
+  if (GetLastInputInfo(&i) && (LONG)(i.dwTime - seen) > 1000) hook();
 }
 
 /* ---------- Pressing keys ---------- */
@@ -110,6 +128,11 @@ static void unit(WCHAR c) { press(0, c, KEYEVENTF_UNICODE); press(0, c, KEYEVENT
 
 // Shift may still be down from the shortcut's last character
 void sys_begin(void) {
+  // Let go while the screen was locked, say: then it must not be pressed again at the end
+  if (!down(VK_LSHIFT)) shift_l = 0;
+  if (!down(VK_RSHIFT)) shift_r = 0;
+  if (!down(VK_LCONTROL)) ctrl_l = 0;
+  if (!down(VK_RCONTROL)) ctrl_r = 0;
   if (shift_l) press(VK_LSHIFT, 0, KEYEVENTF_KEYUP);
   if (shift_r) press(VK_RSHIFT, 0, KEYEVENTF_KEYUP);
   if (ctrl_l) press(VK_LCONTROL, 0, KEYEVENTF_KEYUP);
@@ -225,7 +248,7 @@ void sys_worker(void) {
   if (uia && SUCCEEDED(IUIAutomation_GetFocusedElement(uia, &any)) && any) { BOOL b; IUIAutomationElement_get_CurrentIsPassword(any, &b); IUIAutomationElement_Release(any); }
   owner = CreateWindowExW(0, L"STATIC", L"Snipo", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);
 }
-static void rect_to(Spot *o, double x, double y, double h) { if (h > 0 && h < 300) { o->found = 1; o->x = x; o->y = y; o->h = h; } }
+static void rect_to(Spot *o, double x, double y, double h) { if (h > 0 && h < 300 && MonitorFromPoint((POINT){ (LONG)x, (LONG)y }, MONITOR_DEFAULTTONULL)) { o->found = 1; o->x = x; o->y = y; o->h = h; } }
 
 static void ask_uia(Spot *o) {
   IUIAutomationElement *el = NULL;
@@ -257,7 +280,11 @@ static void ask_uia(Spot *o) {
     }
   }
   RECT box;
-  if (!o->found && SUCCEEDED(IUIAutomationElement_get_CurrentBoundingRectangle(el, &box))) rect_to(o, box.left, box.top, box.bottom - box.top);
+  if (!o->found && SUCCEEDED(IUIAutomationElement_get_CurrentBoundingRectangle(el, &box))) {
+    rect_to(o, box.left, box.top, box.bottom - box.top);
+    // A tall field: the pointer is a good guess if it is in there, else the field's top
+    POINT p; if (!o->found && GetCursorPos(&p) && !PtInRect(&box, p)) rect_to(o, box.left + 24, box.top, 24);
+  }
   if (b) IUIAutomationTextRange_Release(b);
   if (r) IUIAutomationTextRange_Release(r);
   if (sel) IUIAutomationTextRangeArray_Release(sel);
@@ -266,6 +293,7 @@ static void ask_uia(Spot *o) {
 }
 void sys_look(Spot *o) {
   HWND w = GetForegroundWindow();
+  if (w && IsHungAppWindow(w)) return; // it would keep us waiting
   GUITHREADINFO g = { .cbSize = sizeof g };
   if (w && GetGUIThreadInfo(GetWindowThreadProcessId(w, NULL), &g)) {
     if (g.hwndCaret && g.rcCaret.bottom > g.rcCaret.top) {
@@ -294,9 +322,9 @@ int main(void) {
   // Coordinates in real pixels on every screen
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   eng_start();
-  HHOOK k = SetWindowsHookExW(WH_KEYBOARD_LL, on_key, GetModuleHandleW(NULL), 0);
-  if (!k) { puts("failed"); return 1; }
-  SetWindowsHookExW(WH_MOUSE_LL, on_mouse, GetModuleHandleW(NULL), 0);
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+  if (!hook()) { puts("failed"); return 1; }
+  SetTimer(NULL, 0, 3000, check);
   puts("ready"); fflush(stdout);
   MSG m;
   while (GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);

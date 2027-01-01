@@ -13,7 +13,7 @@
 
 static CFMachPortRef tap;
 static CGEventSourceRef source;
-static pid_t front;
+static _Atomic pid_t front;
 static _Atomic CGKeyCode key_v = kVK_ANSI_V;
 int from_utf8(const char *s, cp_t *out, int max);
 
@@ -169,11 +169,25 @@ static CFTypeRef ask(AXUIElementRef el, CFStringRef what, CFRange r) {
   CFRelease(range);
   return e == kAXErrorSuccess ? v : NULL;
 }
+// Apps made with Electron (Slack, VS Code, Discord) describe their text only when asked this way
+static void wake_up(pid_t pid) {
+  static pid_t done; if (pid <= 0 || pid == done) return;
+  done = pid;
+  AXUIElementRef a = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(a, 0.3f);
+  AXUIElementSetAttributeValue(a, CFSTR("AXManualAccessibility"), kCFBooleanTrue);
+  CFRelease(a);
+}
 void sys_look(Spot *o) {
   if (IsSecureEventInputEnabled()) { o->secure = 1; return; }
   @autoreleasepool {
     AXUIElementRef el = (AXUIElementRef)get(everything, kAXFocusedUIElementAttribute);
-    if (!el) return;
+    pid_t pid = front; double since = sys_now();
+    if (!el && pid > 0) { // some apps only answer when asked themselves
+      AXUIElementRef a = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(a, 0.3f);
+      el = (AXUIElementRef)get(a, kAXFocusedUIElementAttribute);
+      CFRelease(a);
+    }
+    if (!el) { wake_up(pid); return; }
     AXUIElementSetMessagingTimeout(el, 0.3f);
     CFTypeRef sub = get(el, kAXSubroleAttribute);
     if (sub && CFGetTypeID(sub) == CFStringGetTypeID() && CFEqual(sub, kAXSecureTextFieldSubrole)) o->secure = 1;
@@ -196,9 +210,14 @@ void sys_look(Spot *o) {
       if (box) CFRelease(box);
     }
     if (sel) CFRelease(sel);
-    CFTypeRef pos = o->found ? NULL : get(el, kAXPositionAttribute), size = o->found ? NULL : get(el, kAXSizeAttribute); CGPoint p; CGSize s;
-    if (pos && size && CFGetTypeID(pos) == AXValueGetTypeID() && CFGetTypeID(size) == AXValueGetTypeID() && AXValueGetValue(pos, kAXValueTypeCGPoint, &p) && AXValueGetValue(size, kAXValueTypeCGSize, &s) && s.height > 0 && s.height < 300) {
-      o->found = 1; o->x = p.x; o->y = p.y; o->h = s.height;
+    if (!o->found) wake_up(pid);
+    int ask_box = !o->found && !o->secure && sys_now() - since < .5; // a slow app: don't keep the list waiting
+    CFTypeRef pos = ask_box ? get(el, kAXPositionAttribute) : NULL, size = ask_box ? get(el, kAXSizeAttribute) : NULL; CGPoint p; CGSize s;
+    if (pos && size && CFGetTypeID(pos) == AXValueGetTypeID() && CFGetTypeID(size) == AXValueGetTypeID() && AXValueGetValue(pos, kAXValueTypeCGPoint, &p) && AXValueGetValue(size, kAXValueTypeCGSize, &s) && s.height > 0) {
+      // In a tall field the pointer is a good guess if it is in there, else the field's top
+      CGEventRef now = CGEventCreate(NULL); CGPoint at = now ? CGEventGetLocation(now) : p; if (now) CFRelease(now);
+      if (s.height < 300) { o->found = 1; o->x = p.x; o->y = p.y; o->h = s.height; }
+      else if (!CGRectContainsPoint((CGRect){ p, s }, at)) { o->found = 1; o->x = p.x + 24; o->y = p.y; o->h = 24; }
     }
     if (pos) CFRelease(pos);
     if (size) CFRelease(size);
@@ -207,6 +226,14 @@ void sys_look(Spot *o) {
 }
 
 /* ---------- Start ---------- */
+
+// After sleep or a busy moment macOS may leave the tap switched off
+static void check(CFRunLoopTimerRef t, void *unused) {
+  (void)t; (void)unused;
+  if (CGEventTapIsEnabled(tap)) return;
+  if (!AXIsProcessTrusted()) exit(0);
+  CGEventTapEnable(tap, true);
+}
 
 void sys_sleep(int ms) { usleep((useconds_t)ms * 1000); }
 double sys_now(void) { return CFAbsoluteTimeGetCurrent(); }
@@ -219,6 +246,7 @@ int main(void) {
     if (!tap) { puts("failed"); return 1; }
     CFRunLoopSourceRef s = CFMachPortCreateRunLoopSource(NULL, tap, 0);
     CFRunLoopAddSource(CFRunLoopGetMain(), s, kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(CFRunLoopGetMain(), CFRunLoopTimerCreate(NULL, CFAbsoluteTimeGetCurrent() + 2, 2, 0, 0, check, NULL), kCFRunLoopCommonModes);
     find_v();
     CFNotificationCenterAddObserver(CFNotificationCenterGetDistributedCenter(), NULL, layout_changed, kTISNotifySelectedKeyboardInputSourceChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     eng_start();

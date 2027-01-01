@@ -9,7 +9,7 @@ static void offer(const char *t, int want, int wpart) { cp_t b[64]; int idx[6], 
 int main(void) {
   codes(0, (const char *[]){ "/home", "/homework", ";sig", "sig", "/ঠিক", NULL });
   hit("/home", "/home"); hit("go /home", "/home"); hit("https://home", "-"); hit("x.com/home", "-"); hit("(/home", "/home"); hit("\n/home", "/home"); hit("a;sig", ";sig"); hit("design sig", "sig"); hit("desig", "-"); hit("é/ঠিক", "-"); hit(" /ঠিক", "/ঠিক");
-  offer("/", 3, 1); offer("/h", 2, 2); offer("and/h", 0, 0); offer("x ;s", 1, 2); offer("/home", 1, 5); offer("s", 0, 0); offer("a //", 0, 0);
+  offer("/", 3, 1); offer("/h", 2, 2); offer("and/h", 0, 0); offer("x ;s", 1, 2); offer("/home", 1, 5); offer("s", 0, 0); offer("a //", 0, 0); offer("\xE2\x80\x8B/h", 2, 2);
   codes(1, (const char *[]){ "/home", "omw", NULL });
   hit("omw", "-"); hit("omw ", "omw"); hit("tomw ", "-"); hit("a /home ", "/home"); offer("/home", 1, 5);
   return bad;

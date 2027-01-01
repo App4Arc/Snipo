@@ -2,7 +2,7 @@
 //   the system's key events come in through eng_key and must be answered at once,
 //   the worker does everything slow (looking at the text field, pressing keys),
 //   the reader takes commands from the app on standard input, one per line:
-//     codes <instant|space> <shortcut>...     off <app>...     nolist <app>...
+//     codes <instant|space> <shortcut>...     off <app>...     nolist <app>...     list <on|off>
 //     insert <n> <back> <text>    answers "fire <n>"; back: steps left afterwards
 //     cancel <n>   pick <row>   close
 // and tells it, on standard output:
@@ -21,7 +21,7 @@ static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
 
 static Codes codes;
 static char **off, **nolist; static int off_n, nolist_n;
-static char app[256]; static int app_off, app_nolist;
+static char app[256]; static int app_off, app_nolist, list_off;
 
 static cp_t typed[MAX_TYPED]; static int typed_n;
 static int quiet;                 // the list was closed with Esc, until the next word
@@ -85,12 +85,12 @@ static void show_list(void) {
 }
 static void offer(void) {
   int idx[MAX_OFFER], part, n = 0;
-  if (!quiet && !app_off && !app_nolist && typed_n) n = find_offer(&codes, typed, typed_n, idx, &part);
+  if (!quiet && !app_off && !app_nolist && !list_off && typed_n) n = find_offer(&codes, typed, typed_n, idx, &part);
   if (!n) { close_list(); return; }
   // A lone "/" may just be a slash, so Enter keeps its normal meaning there
   int keep = list.open && list.at >= 0 ? list.idx[list.at] : -1, at = part > 1 ? 0 : -1;
   for (int i = 0; i < n; i++) if (idx[i] == keep) at = i;
-  int same = list.placed && part != 1;
+  int same = list.placed && list.spot.found && part != 1; // an app that didn't tell the place may do so now
   memcpy(list.idx, idx, sizeof idx); list.n = n; list.part = part; list.at = at; list.want = 1;
   if (same) show_list(); else { list.placed = 0; pthread_cond_signal(&wake); }
 }
@@ -161,6 +161,16 @@ void eng_app(const char *name) { pthread_mutex_lock(&M); in_front(name); pthread
 
 /* ---------- The worker ---------- */
 
+// Editors put marks nobody sees around the text, and a picture or a mention is one odd character
+static void tidy(Spot *s) {
+  int n = 0;
+  for (int i = 0; i < s->n; i++) {
+    cp_t c = s->before[i];
+    if (c == 0x200B || c == 0x200E || c == 0x200F || c == 0x2060 || c == 0xFEFF || c == 0xAD) continue;
+    s->before[n++] = c == 0xFFFC || c < 32 ? ' ' : c;
+  }
+  if (s->n > 0) s->n = n;
+}
 // Does the app's own text agree that a shortcut may stand here?
 static int fits(const Spot *s, const cp_t *was, int was_n, int erase, cp_t first) {
   if (s->secure) return 0;
@@ -221,7 +231,7 @@ static void *worker(void *unused) {
       if (!swap.looked) {
         cp_t was[MAX_TYPED], first = codes.codes[swap.index].c[0]; memcpy(was, swap.typed, sizeof was);
         Spot s; memset(&s, 0, sizeof s); s.n = -1;
-        pthread_mutex_unlock(&M); sys_look(&s); pthread_mutex_lock(&M);
+        pthread_mutex_unlock(&M); sys_look(&s); tidy(&s); pthread_mutex_lock(&M);
         ok = fits(&s, was, was_n, erase, first);
       }
       if (ok) { char one[MAX_CODE * 4 + 1]; code_text(swap.index, one); swap.sent = 1; eng_say("fire\t%d\t%s", n, one); } else give_up();
@@ -231,7 +241,7 @@ static void *worker(void *unused) {
       Spot s; memset(&s, 0, sizeof s); s.n = -1;
       cp_t was[MAX_TYPED]; int was_n = typed_n, part = list.part; memcpy(was, typed, sizeof was);
       // The key goes to the app only after this thread was woken; let it get there
-      pthread_mutex_unlock(&M); sys_sleep(25); sys_look(&s); pthread_mutex_lock(&M);
+      pthread_mutex_unlock(&M); sys_sleep(25); sys_look(&s); tidy(&s); pthread_mutex_lock(&M);
       if (!list.want || list.placed) continue;
       if (!fits(&s, was, was_n, part, '/')) { quiet = 1; close_list(); }
       else { list.spot = s; list.placed = 1; show_list(); }
@@ -262,21 +272,26 @@ static void names(char ***to, int *n, char *rest) {
     (*to)[(*n)++] = strdup(s);
   }
   judge_app();
+  if (app_off || app_nolist) close_list();
 }
 static void command(char *line) {
   char *rest = line, *cmd = eng_next(&rest);
   if (!strcmp(cmd, "codes")) {
     char *mode = eng_next(&rest);
-    clear();
-    if (swap.on && !swap.sent) swap.dropped = swap.sent = 1; // its index may mean something else now
-    codes.spaced = mode && !strcmp(mode, "space"); codes.count = 0;
+    Codes now = { 0 }; now.spaced = mode && !strcmp(mode, "space");
     for (char *s; (s = eng_next(&rest));) {
-      codes.codes = realloc(codes.codes, sizeof(Code) * (size_t)(codes.count + 1));
-      Code *c = &codes.codes[codes.count++];
+      now.codes = realloc(now.codes, sizeof(Code) * (size_t)(now.count + 1));
+      Code *c = &now.codes[now.count++]; memset(c, 0, sizeof *c);
       c->n = from_utf8(s, c->c, MAX_CODE);
     }
+    // Snipo says this after every sync. Mostly nothing is new, and the person may be in the middle of a shortcut
+    if (now.spaced == codes.spaced && now.count == codes.count && (!now.count || !memcmp(now.codes, codes.codes, sizeof(Code) * (size_t)now.count))) { free(now.codes); return; }
+    if (swap.on && !swap.sent) swap.dropped = swap.sent = 1; // its index may mean something else now
+    close_list(); free(codes.codes); codes = now;
+    if (!swap.on) offer();
   } else if (!strcmp(cmd, "off")) names(&off, &off_n, rest);
   else if (!strcmp(cmd, "nolist")) names(&nolist, &nolist_n, rest);
+  else if (!strcmp(cmd, "list")) { char *on = eng_next(&rest); list_off = on && !strcmp(on, "off"); if (list_off) close_list(); }
   else if (!strcmp(cmd, "front")) { char *name = eng_next(&rest); in_front(name ? name : ""); } // Linux: snipo-look knows it
   else if (!strcmp(cmd, "close")) { if (!swap.on) clear(); }
   else if (!strcmp(cmd, "pick")) {

@@ -39,7 +39,7 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), build: BUILD, allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, store: STORE, atLogin: STORE ? undefined : LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, update: !!update,
+    on: s.on !== false, store: STORE, atLogin: STORE ? undefined : LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, suggest: s.suggest !== false, update: !!update,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
@@ -60,6 +60,7 @@ async function setDesktop(patch) {
   if (typeof patch.atLogin === 'boolean') setAtLogin(patch.atLogin);
   if (typeof patch.on === 'boolean') await S.saveSettings({ on: patch.on });
   if (typeof patch.browsers === 'boolean') await S.saveSettings({ inBrowsers: patch.browsers });
+  if (typeof patch.suggest === 'boolean') await S.saveSettings({ suggest: patch.suggest });
   await S.announce();
 }
 
@@ -89,6 +90,7 @@ async function teach() { // what the helper should look for, and where
   const s = await S.settings();
   Keys.send('off', ...OWN, ...s.paused, ...(s.inBrowsers === false ? BROWSERS : []));
   Keys.send('nolist', ...TERMINALS);
+  Keys.send('list', s.suggest === false ? 'off' : 'on');
   Keys.send('codes', s.mode, ...(s.on === false ? [] : await V.shortcuts()));
 }
 async function heard(type, ...a) {
@@ -99,7 +101,7 @@ async function heard(type, ...a) {
   else if (type === 'away') { if (!List.under(screen.getCursorScreenPoint())) Keys.send('close'); }
   else if (type === 'offer') {
     const mine = ++offers; const [x, y, h, known, chosen, ...codes] = a;
-    const items = await Promise.all(codes.map(async (shortcut) => ({ shortcut, label: await V.labelFor(shortcut) })));
+    const items = await Promise.all(codes.map(async (shortcut) => ({ shortcut, label: await V.labelFor(shortcut).catch(() => '') })));
     if (mine === offers) List.show({ x: +x, y: +y, h: +h, known: known === '1' }, items, +chosen);
   } else if (type === 'fire') {
     const [n, shortcut] = a;
@@ -153,6 +155,7 @@ async function menu() {
     { type: 'separator' },
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
     { label: 'Replace shortcuts', type: 'checkbox', checked: d.on, click: () => setDesktop({ on: !d.on }) },
+    { label: 'Show suggestions', type: 'checkbox', visible: d.on, checked: d.suggest, click: () => setDesktop({ suggest: !d.suggest }) },
     { label: `In ${nice(lastApp)}`, type: 'checkbox', visible: !!lastApp && d.on, checked: !paused, click: () => appOn(lastApp, paused) },
     { label: `${START}…`, visible: STORE, click: startupSettings },
     { label: START, visible: !STORE, type: 'checkbox', checked: d.atLogin, click: () => setDesktop({ atLogin: !d.atLogin }) },

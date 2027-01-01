@@ -2,7 +2,7 @@
 #include <string.h>
 
 int is_space(cp_t c) {
-  return c == ' ' || (c >= 9 && c <= 13) || c == 0xA0 || (c >= 0x2000 && c <= 0x200A) || c == 0x3000;
+  return c == ' ' || (c >= 9 && c <= 13) || c == 0xA0 || c == 0xFEFF || c == 0xFFFC || (c >= 0x2000 && c <= 0x200B) || c == 0x3000;
 }
 int is_word(cp_t c) {
   if (c < 128) return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');

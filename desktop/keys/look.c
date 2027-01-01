@@ -155,7 +155,12 @@ static void look(const char *n) {
     }
     if (!wayland && !found && !secure) {
       AtspiComponent *c = atspi_accessible_get_component_iface(focused); AtspiRect *r = c ? atspi_component_get_extents(c, ATSPI_COORD_TYPE_SCREEN, NULL) : NULL;
-      if (r && r->height > 0 && r->height < 60 && r->x >= 0) { found = 1; px = r->x + 24; py = r->y; h = r->height; }
+      if (r && r->height > 0 && r->x >= 0 && r->y >= 0) {
+        // In a tall field the pointer is a good guess if it is in there, else the field's top
+        Window a, b; int mx = -1, my = -1, wx, wy; unsigned m; if (x) XQueryPointer(x, DefaultRootWindow(x), &a, &b, &mx, &my, &wx, &wy, &m);
+        int inside = mx >= r->x && mx < r->x + r->width && my >= r->y && my < r->y + r->height;
+        if (r->height < 60 || !inside) { found = 1; px = r->x + 24; py = r->y; h = MIN(r->height, 24); if (r->height < 60) h = r->height; }
+      }
       g_free(r); if (c) g_object_unref(c);
     }
     if (t) g_object_unref(t);
