@@ -19,5 +19,9 @@ codesign --verify --deep --strict "$APP"
 mkdir -p dist; rm -rf dist/Snipo.app "dist/Snipo-$VERSION.dmg"
 ditto "$APP" dist/Snipo.app
 mkdir "$W/disk"; ditto "$APP" "$W/disk/Snipo.app"; ln -s /Applications "$W/disk/Applications"
-hdiutil create -quiet -volname Snipo -srcfolder "$W/disk" -format ULFO -ov "dist/Snipo-$VERSION.dmg"
+# hdiutil sometimes finds its own disk busy, mostly on GitHub's Macs
+for try in 1 2 3 4; do
+  hdiutil create -volname Snipo -srcfolder "$W/disk" -format ULFO -ov "dist/Snipo-$VERSION.dmg" && break
+  [ $try = 4 ] && exit 1; sleep 10
+done
 ls -la dist
