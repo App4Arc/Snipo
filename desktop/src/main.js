@@ -288,8 +288,8 @@ async function ready() {
   if (!(await S.settings()).started) { setAtLogin(true); await S.saveSettings({ started: true }); }
   await menu();
   Keys.start(heard);
-  const hidden = process.argv.includes('--hidden') || (process.argv.includes('--updated') && Keys.allowed()) || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
-  if (hidden && await V.signedIn()) { if (MAC) app.dock.hide(); } else open();
+  const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+  if ((process.argv.includes('--updated') && Keys.allowed()) || (hidden && await V.signedIn())) { if (MAC) app.dock.hide(); } else open();
   sync();
   setInterval(sync, 10 * 60_000);
   if (UPDATES || TEST_UPDATES) { afterUpdate(); checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); setInterval(whenQuiet, TEST_UPDATES ? 500 : 30_000); }
