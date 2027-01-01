@@ -1,7 +1,8 @@
 // What stays on this computer, all of it out of reach of web pages.
 //   session (memory only): sign-in and vault key, gone when the browser closes
-//   IndexedDB: encrypted snippets, plus sign-in and a non-exportable vault key
-//              if the user chose to stay signed in
+//   IndexedDB: encrypted snippets, plus sign-in and vault key if the user chose to
+//              stay signed in. The extension's key can't be exported. The website's
+//              can, so that it can sign in the desktop app (vault.js, connect).
 import { fromB64, importKey, toB64 } from './crypto.js';
 
 // The website brings its own small stand-in for the browser's storage (site/web.js).
@@ -30,7 +31,7 @@ const set = (k, v) => kv('readwrite', (s) => s.put(v, k));
 // account = { uid, email, access, refresh, expires, remember }
 export async function saveAccount(account, rawKey) {
   if (account.remember) {
-    if (rawKey) await set('key', await importKey(rawKey));
+    if (rawKey) await set('key', await importKey(rawKey, !!globalThis.snipoApi));
     await set('account', account);
   } else {
     if (rawKey) await api.storage.session.set({ key: toB64(rawKey) });
@@ -42,6 +43,13 @@ export async function loadAccount() {
   if (s.account && s.key) return { account: s.account, key: await importKey(fromB64(s.key)) };
   const [account, key] = [await get('account'), await get('key')];
   return account && key ? { account, key } : null;
+}
+// The vault key itself, or null if this browser can't give it out
+export async function exportKey() {
+  const { key } = await api.storage.session.get('key');
+  if (key) return fromB64(key);
+  const k = await get('key');
+  return k?.extractable ? new Uint8Array(await crypto.subtle.exportKey('raw', k)) : null;
 }
 export const saveRows = (rows) => set('rows', rows);
 export const loadRows = async () => (await get('rows')) ?? [];

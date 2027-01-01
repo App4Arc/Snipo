@@ -6,8 +6,9 @@ import { SUPABASE_URL } from '#config';
 const line = await new Promise((resolve) => {
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = () => resolve(port1);
-  postMessage('snipo:connect', location.origin, [port2]);
-  setTimeout(resolve, 500); // no answer: the extension isn't here
+  // The page that signs in the desktop app works without the extension
+  if (location.pathname !== '/connect') postMessage('snipo:connect', location.origin, [port2]);
+  setTimeout(resolve, location.pathname === '/connect' ? 0 : 500); // no answer: the extension isn't here
 });
 const waiting = new Map();
 if (line) line.onmessage = ({ data }) => {

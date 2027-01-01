@@ -67,6 +67,7 @@ export const signOut = (token, scope) => call(`/auth/v1/logout?scope=${scope}`, 
 
 export const resendCode = (email) => call('/auth/v1/resend', { method: 'POST', body: { type: 'signup', email } });
 
+export const verifyCode = async (token_hash) => toSession(await call('/auth/v1/verify', { method: 'POST', body: { type: 'magiclink', token_hash } }));
 // Takes the code from an email. Supabase's standard emails carry only a link,
 // so a pasted link works too. type is 'signup' or 'recovery'.
 export async function verifyEmail(type, email, pasted) {

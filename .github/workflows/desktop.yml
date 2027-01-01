@@ -101,16 +101,19 @@ jobs:
       - run: npm run linux
       - name: Installs on other systems
         run: |
+          node -e "import('./src/install.js').then((m) => process.stdout.write(m.LINUX))" > dist/.update.sh
           cd dist; try() { docker run --rm -v "$PWD:/d:ro" "$1" sh -c "$2; ls -l /opt/Snipo/resources/snipo-keys; ldd /opt/Snipo/snipo /opt/Snipo/resources/snipo-look | grep 'not found' && exit 1; test -g /opt/Snipo/resources/snipo-keys" >"/tmp/$3" 2>&1 && echo "ok   $1" || { echo "FAIL $1"; tail -30 "/tmp/$3"; return 1; }; }
-          D='apt-get update -q; apt-get install -y -q --no-install-recommends /d/Snipo-*.deb'; F='dnf install -y /d/Snipo-*.rpm'
+          D='apt-get update -q; apt-get install -y -q --no-install-recommends /d/Snipo-*.deb'; R=$(ls Snipo-*.rpm); F="sh /d/.update.sh /d/$R $R $(sha256sum "$R" | cut -d' ' -f1)" # as the app updates itself
           p=(); try debian:12 "$D" a & p+=($!); try ubuntu:24.04 "$D" b & p+=($!); try debian:13 "$D" c & p+=($!); try fedora:latest "$F" d & p+=($!)
-          try opensuse/tumbleweed 'zypper -n --no-gpg-checks install /d/Snipo-*.rpm' e & p+=($!)
+          try opensuse/tumbleweed "$F" e & p+=($!)
           r=0; for i in "${p[@]}"; do wait "$i" || r=1; done; exit $r
       - name: Install, start, uninstall
         if: always()
         run: |
           sudo apt-get install -y -q ./dist/Snipo-*.deb | tail -3
           sudo env "PATH=$PATH" tests/linux.sh x11 'sudo -u runner env HOME=/home/runner DISPLAY=$DISPLAY XAUTHORITY= dbus-run-session -- bash tests/installed.sh'
+          D=$(cd dist; ls Snipo-*.deb); sudo sh dist/.update.sh "dist/$D" "$D" "$(sha256sum "dist/$D" | cut -d' ' -f1)" | tail -1; ! sudo sh dist/.update.sh "dist/$D" "$D" "$(printf '0%.0s' {1..64})" 2>/dev/null
+          test -g /opt/Snipo/resources/snipo-keys; test -z "$(ls -d /var/tmp/snipo.* 2>/dev/null)"
           sudo apt-get remove -y -q snipo | tail -2; test ! -e /opt/Snipo/snipo; test ! -e /usr/lib/udev/rules.d/60-snipo.rules
       - name: Type into a real text box (X11)
         if: always()

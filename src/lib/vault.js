@@ -237,6 +237,30 @@ export async function deleteAccount({ current }) {
   await forget();
 }
 
+/* ---------- Signing in the desktop app from the browser ---------- */
+
+// The website's half: what the app needs to sign in by itself, sealed for that app only.
+// Returns { password: true } if this browser has to ask for the password once.
+export async function connect({ key, state: id, password }) {
+  const s = await need();
+  let raw;
+  if (password) {
+    const c = await confirmPassword(password);
+    raw = c.raw;
+    await B.signOut(c.session.access, 'local').catch(() => {});
+    await S.saveAccount(s.account, raw);
+  } else raw = await S.exportKey();
+  if (!raw) return { password: true };
+  const { code } = await B.call('/functions/v1/connect', { method: 'POST', token: await token(), body: {} });
+  return { sealed: await C.sealTo(key, id, { uid: s.account.uid, code, raw: C.toB64(raw) }) };
+}
+// The app's half: a sign-in of its own, so signing out of one leaves the other.
+export async function connected({ uid, code, raw }) {
+  const session = await B.verifyCode(code);
+  if (session.uid !== uid) throw new UserError('Sign in again in your browser.');
+  await begin(session, C.fromB64(raw), true);
+}
+
 export async function pull() {
   if (!(await load())) return;
   const t = await token();

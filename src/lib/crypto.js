@@ -25,8 +25,8 @@ const hkdf = async (secret, info) => {
     { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode(info) }, base, 256));
 };
 
-export const importKey = (raw) =>
-  crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+export const importKey = (raw, exportable = false) =>
+  crypto.subtle.importKey('raw', raw, 'AES-GCM', exportable, ['encrypt', 'decrypt']);
 
 export async function deriveFromPassword(email, password) {
   const salt = await crypto.subtle.digest('SHA-256', enc.encode('snippets:v1:' + normalizeEmail(email)));
@@ -78,6 +78,27 @@ export async function recoveryWrapKey(text) {
   const clean = text.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
   if (clean.length !== 32) throw new UserError('A recovery key has 32 letters and numbers. Check that all of it is there.');
   return importKey(await hkdf(enc.encode(clean), 'snippets:v1:recovery'));
+}
+
+// From the browser to the desktop app on the same computer: the app makes a key pair for one
+// sign-in and keeps the private half; only that app can open what is sealed with the public half.
+const EC = { name: 'ECDH', namedCurve: 'P-256' };
+export async function newPair() {
+  const pair = await crypto.subtle.generateKey(EC, false, ['deriveBits']);
+  return { secret: pair.privateKey, open: toB64(await crypto.subtle.exportKey('raw', pair.publicKey)) };
+}
+async function shared(secret, open, state) {
+  const other = await crypto.subtle.importKey('raw', fromB64(open), EC, false, []);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, secret, 256));
+  return importKey(await hkdf(bits, `snipo:connect:v1:${state}`));
+}
+export async function sealTo(open, state, data) {
+  const mine = await newPair();
+  return `${mine.open}.${await seal(await shared(mine.secret, open, state), enc.encode(JSON.stringify(data)), `connect:${open}:${mine.open}`)}`;
+}
+export async function openFrom(pair, state, sealed) {
+  const dot = sealed.indexOf('.'); const theirs = sealed.slice(0, dot);
+  return JSON.parse(dec.decode(await open(await shared(pair.secret, theirs, state), sealed.slice(dot + 1), `connect:${pair.open}:${theirs}`)));
 }
 
 // An error whose message is written for the person using the extension.

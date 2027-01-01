@@ -7,4 +7,7 @@ export async function ask(type, data = {}) {
   return r.value;
 }
 app.onChanged(() => dispatchEvent(new Event('snipo-changed')));
-app.onGo((hash) => { if (document.getElementById('work')) location.hash = hash; });
+app.onGo((hash) => {
+  if (hash === 'closed') { dispatchEvent(new Event('snipo-closed')); return; } // the next time starts at the snippets
+  if (document.getElementById('work')) location.hash = hash;
+});

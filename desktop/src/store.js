@@ -39,6 +39,7 @@ export async function loadAccount() {
   }
   return { account, key: await importKey(fromB64(rawKey)) };
 }
+export const exportKey = async () => null; // only the website signs in another program
 export async function saveRows(r) { rows = r; if (account?.remember) write('snippets', JSON.stringify(r)); }
 export async function loadRows() { return rows ?? json('snippets', []); }
 export async function wipe() {

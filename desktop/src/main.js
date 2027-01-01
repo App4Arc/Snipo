@@ -10,7 +10,8 @@ import * as S from './store.js';
 import * as Keys from './keys.js';
 import * as List from './list.js';
 import { BROWSERS, nice, OWN, TERMINALS } from './apps.js';
-import { findUpdate } from './update.js';
+import { asRoot, clear, download, findUpdate, replace } from './update.js';
+import { browserSignIn, cancel } from './browser.js';
 
 const MAC = process.platform === 'darwin'; const LINUX = process.platform === 'linux';
 const STORE = !!process.windowsStore; // from the Microsoft Store, which updates Snipo and lets Windows start it
@@ -26,7 +27,7 @@ else {
   app.on('second-instance', () => open());
   app.on('activate', () => open());
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => Keys.stop());
+  app.on('will-quit', () => { Keys.stop(); if (installing) putInPlace(); });
   app.on('window-all-closed', () => {}); // keeps working in the menu bar or tray
   app.whenReady().then(ready);
 }
@@ -39,7 +40,7 @@ async function desktop() {
   const s = await S.settings();
   return {
     mac: MAC, addByHand: MAC && newer(process.getSystemVersion(), 27, 3), version: app.getVersion(), build: BUILD, allowed: Keys.allowed(), working: Keys.working,
-    on: s.on !== false, store: STORE, atLogin: STORE ? undefined : LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, suggest: s.suggest !== false, update: !!update,
+    on: s.on !== false, store: STORE, atLogin: STORE ? undefined : LINUX ? existsSync(autostart()) : app.getLoginItemSettings(login).openAtLogin, startLabel: START, denied: Keys.denied, browsers: s.inBrowsers !== false, suggest: s.suggest !== false, update: !!update, updating: busy, autoUpdate: s.autoUpdate !== false, updates: UPDATES || TEST_UPDATES, quiet: QUIET,
   };
 }
 const login = MAC ? {} : { args: ['--hidden'] };
@@ -61,6 +62,7 @@ async function setDesktop(patch) {
   if (typeof patch.on === 'boolean') await S.saveSettings({ on: patch.on });
   if (typeof patch.browsers === 'boolean') await S.saveSettings({ inBrowsers: patch.browsers });
   if (typeof patch.suggest === 'boolean') await S.saveSettings({ suggest: patch.suggest });
+  if (typeof patch.autoUpdate === 'boolean') { await S.saveSettings({ autoUpdate: patch.autoUpdate }); if (patch.autoUpdate) fetchUpdate(); }
   await S.announce();
 }
 
@@ -68,21 +70,70 @@ async function setDesktop(patch) {
 
 const BUILD = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).buildNumber;
 const UPDATES = app.isPackaged && !STORE;
-let update = null; // { version, build, id, url }
+const TEST_UPDATES = !app.isPackaged && !!process.env.SNIPO_TEST_LATEST;
+// Only Windows updates unnoticed. A Mac asks for the typing permission again, Linux for the password.
+const QUIET = process.platform === 'win32' || (TEST_UPDATES && process.env.SNIPO_TEST_QUIET === '1');
+let update = null; // { version, build, id, url, name, size, sha }
+let file = null; // the checked download of it
+let busy = false; let installing = false;
 async function checkUpdate() {
   const found = await findUpdate({ version: app.getVersion(), build: BUILD }).catch(() => null);
-  if (!found || found.id === update?.id) return;
-  update = found;
+  if (!found) return;
+  if (found.id === update?.id) { if ((await S.settings()).autoUpdate !== false) fetchUpdate(); return; }
+  update = found; file = null;
   tell();
+  const s = await S.settings();
+  if (s.autoUpdate !== false) { await fetchUpdate(); if (file && QUIET && s.tried !== found.id) return; } // see whenQuiet
   // The system's own message comes once for each version; the window and the menu keep showing it
-  if ((await S.settings()).told === found.id || !Notification.isSupported()) return;
+  if (s.told === found.id) return;
   await S.saveSettings({ told: found.id });
-  notification = new Notification({ title: 'A new version of Snipo is ready', body: 'Click to download it.' });
-  notification.on('click', getUpdate);
-  notification.show();
+  say('A new version of Snipo is ready', 'Click to update.', getUpdate);
 }
 let notification; // kept, or the click could get lost
-const getUpdate = () => { if (update) shell.openExternal(update.url); };
+function say(title, body, click) {
+  if (!Notification.isSupported()) return;
+  notification = new Notification({ title, body });
+  notification.on('click', click);
+  notification.show();
+}
+let fetching = null;
+const fetchUpdate = () => (fetching ??= (async () => {
+  const u = update;
+  if (!u || file) return;
+  const f = await download(u).catch((e) => { console.error(e); return null; });
+  if (u === update) file = f;
+})().finally(() => { fetching = null; }));
+// "Update now": downloads if needed, then installs. Opens the download if Snipo can't do it.
+async function getUpdate() {
+  if (!update || busy) return;
+  busy = true; tell();
+  const u = update;
+  try {
+    await fetchUpdate();
+    if (!file) shell.openExternal(u.url);
+    else if (LINUX && app.isPackaged) { if (await asRoot(u, file)) { clear(); restart(); } }
+    else install();
+  } finally { busy = false; tell(); }
+}
+function restart() { app.relaunch({ args: [...process.argv.slice(1).filter((a) => !/^--(hidden|updated|update-failed)$/.test(a)), '--updated'] }); app.quit(); }
+function install() { installing = true; app.quit(); } // goes on in will-quit, unless unsaved changes keep Snipo open
+function putInPlace() {
+  if (app.isPackaged) replace(update, file); else writeFileSync(join(app.getPath('userData'), 'installed'), file);
+}
+// Windows: once nobody has touched the computer for a minute and Snipo's window is closed.
+// Only one try for each version; after that the button is left.
+async function whenQuiet() {
+  const s = await S.settings();
+  if (!QUIET || !file || busy || installing || win?.isVisible() || s.autoUpdate === false || s.tried === update.id || powerMonitor.getSystemIdleTime() < (TEST_UPDATES ? 0 : 60)) return;
+  await S.saveSettings({ tried: update.id });
+  install();
+}
+async function afterUpdate() { // the first start after one
+  if (process.argv.includes('--updated')) {
+    setTimeout(clear, 60_000); // the installer may still be running
+    say(`Snipo was updated to ${app.getVersion()}`, Keys.allowed() ? 'Your snippets and settings are as before.' : 'Click to let it type in other apps again.', () => open());
+  } else if (process.argv.includes('--update-failed')) say('Snipo could not update itself', 'Click to open Snipo and download the new version.', () => open());
+}
 
 /* ---------- Typing in other apps ---------- */
 
@@ -121,13 +172,16 @@ const web = { preload: join(import.meta.dirname, 'preload.cjs'), sandbox: true, 
 function open(hash) {
   if (!app.isReady()) return;
   if (!win) {
-    win = new BrowserWindow({ width: 980, height: 660, minWidth: 400, minHeight: 420, title: 'Snipo', backgroundColor: '#ffffff', autoHideMenuBar: true, icon: MAC ? undefined : join(PAGES, 'icon.png'), webPreferences: web });
-    win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); if (MAC) app.dock.hide(); } });
+    // On a Mac the green button fills the screen but keeps the window's own bar: in full screen
+    // macOS slides that bar over Snipo's logo and account button.
+    win = new BrowserWindow({ fullscreenable: !MAC, width: 980, height: 660, minWidth: 400, minHeight: 420, title: 'Snipo', backgroundColor: '#ffffff', autoHideMenuBar: true, icon: MAC ? undefined : join(PAGES, 'icon.png'), webPreferences: web });
+    win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); win.webContents.send('go', 'closed'); if (MAC) app.dock.hide(); } });
     win.on('closed', () => { win = null; });
     win.on('focus', () => sync());
     win.webContents.on('will-prevent-unload', (e) => {
+      if (installing && !win.isVisible()) { quitting = installing = false; return; } // not over unsaved changes
       const leave = dialog.showMessageBoxSync(win, { message: 'Quit without saving your changes?', buttons: ['Quit', 'Cancel'], cancelId: 1, defaultId: 1 }) === 0;
-      if (leave) e.preventDefault(); else quitting = false;
+      if (leave) e.preventDefault(); else quitting = installing = false;
     });
     win.loadURL(`${ORIGIN}/account${hash ?? ''}`);
   } else if (hash) win.webContents.send('go', hash);
@@ -150,7 +204,7 @@ async function menu() {
   tray.setToolTip(!inside ? 'Snipo: signed out' : !d.allowed ? 'Snipo needs your permission' : d.on ? 'Snipo' : 'Snipo is off');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: inside ? 'Open Snipo' : 'Sign in', click: () => open() },
-    { label: 'Download new version…', visible: !!d.update, click: getUpdate },
+    { label: d.updating ? 'Updating…' : 'Update now…', visible: !!d.update, enabled: !d.updating, click: getUpdate },
     { label: 'New snippet', visible: inside, click: () => open('#new') },
     { type: 'separator' },
     { label: 'Allow typing in other apps…', visible: !d.allowed, click: () => permission() },
@@ -182,7 +236,9 @@ const TABLE = {
   changePassword: V.changePassword, renewRecovery: V.renewRecovery, deleteAccount: V.deleteAccount,
   save: V.save, trash: V.trash, restore: V.restore, remove: V.remove, emptyTrash: V.emptyTrash,
   saveFolder: V.saveFolder, removeFolder: V.removeFolder, usage: V.usage, importAll: V.importAll, saveMode: V.saveMode, setPaused: V.setPaused,
-  desktop, setDesktop, permission: async () => permission(), getUpdate: async () => getUpdate(), startupSettings: async () => startupSettings(),
+  browserSignIn: () => browserSignIn((url) => shell.openExternal(url), async (data) => { await V.connected(data); open(); if (MAC) app.focus({ steal: true }); }),
+  cancelBrowser: async () => cancel(),
+  desktop, setDesktop, permission: async () => permission(), getUpdate, startupSettings: async () => startupSettings(),
 };
 ipcMain.handle('ask', async (e, type, data) => {
   if (e.sender !== win?.webContents || !e.senderFrame?.url.startsWith(ORIGIN + '/') || !Object.hasOwn(TABLE, type)) return { ok: false, error: 'Not allowed.' };
@@ -232,11 +288,11 @@ async function ready() {
   if (!(await S.settings()).started) { setAtLogin(true); await S.saveSettings({ started: true }); }
   await menu();
   Keys.start(heard);
-  const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+  const hidden = process.argv.includes('--hidden') || (process.argv.includes('--updated') && Keys.allowed()) || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
   if (hidden && await V.signedIn()) { if (MAC) app.dock.hide(); } else open();
   sync();
   setInterval(sync, 10 * 60_000);
-  if (UPDATES || process.env.SNIPO_TEST_LATEST) { checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); }
+  if (UPDATES || TEST_UPDATES) { afterUpdate(); checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); setInterval(whenQuiet, TEST_UPDATES ? 500 : 30_000); }
   powerMonitor.on('resume', () => setTimeout(() => { sync(); if (UPDATES) checkUpdate(); }, 5000));
   if (MAC) { let was = Keys.allowed(); setInterval(() => { if (Keys.allowed() !== was) { was = !was; tell(); } }, 1500); }
 }

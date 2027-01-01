@@ -29,13 +29,24 @@ if the helper ends, the kernel gives the keyboards back. Reading keyboards needs
 the helper file alone, not to the person or to Snipo, and the helper only runs when the installed Snipo starts it. A second helper without any
 rights, `look.c`, asks the desktop (AT-SPI) for the app in front, the text field and the keyboard layout.
 
+## Signing in through the browser
+The app listens on 127.0.0.1 for one sign-in, at most ten minutes, and opens `snipo.app4arc.com/connect` (`../site/connect.js`) with a
+random state and a public key made for it. After "Allow", the page asks the edge function `../supabase/functions/connect` for a one-time
+code, seals it together with the vault key for that public key, and sends the browser back to 127.0.0.1. The app trades the code for a
+sign-in of its own. The vault key never goes to the server. For this the website keeps its key exportable in the browser's storage.
+
 ## What is stored on the computer
 The sign-in and vault key, locked with the system's own encryption (Keychain, DPAPI, on Linux the keyring), the encrypted snippets, settings and usage
 counts. With "Stay signed in" off, the first two stay in memory only.
 
 ## New versions
 At start and every 6 hours the app asks GitHub for the newest release (`src/update.js`). A newer one is shown in the window, in the
-menu of the tray or menu bar icon, and once as a system message. The button downloads the installer; nothing installs by itself.
+menu of the tray or menu bar icon. It is downloaded and its SHA-256 compared with the one GitHub publishes.
+- Windows installs it once the window is closed and nobody has used the computer for a minute, one try for each version.
+- Mac and Linux ask first, since macOS wants the typing permission again and Linux the password. `src/install.js` has both scripts.
+- If Snipo can't replace itself, the button opens the download. "Update Snipo automatically" in the settings turns the downloading off;
+  the message stays. The Store version leaves all of this to the Store.
+
 To publish one: raise `buildNumber` in `package.json` and the two places in `electron-builder.yml` (and `version`, if it gets a new one), describe it in `releases/<version>.md`, push, then run the "Desktop apps" workflow
 with "Publish this version as a release" ticked.
 
@@ -52,4 +63,4 @@ They are included from the start. The app replaces the browser extension: with b
 
 ## Tests
 `tests/match.c` checks the rules for when a shortcut counts, `tests/keys.mjs` types into a real text box (Windows, Mac, Wine, and through `tests/linux.sh` X11 and Wayland), `tests/installed.mjs` (Linux: `installed.sh`) installs and starts the built app, and
-`tests/app.cjs` runs the whole app on Linux with a stand-in for the helper (needs `../tests/server.sh`).
+`tests/browser.cjs` signs in through the browser and updates, and `tests/app.cjs` runs the whole app on Linux with a stand-in for the helper (needs `../tests/server.sh`).

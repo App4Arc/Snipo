@@ -116,6 +116,13 @@ select { width: 100%; height: 40px; padding: 0 8px; background: #fff; border: 1p
 fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 17px; }
 
+/* A large window: the page grows and sits in the middle */
+@media (min-width: 1200px) {
+  .home { grid-template-columns: clamp(310px, 23vw, 420px) minmax(0, 1fr); }
+  #work { padding-top: 32px; }
+  #work > * { max-width: 860px; margin-inline: auto; }
+  #work textarea { min-height: 42vh; }
+}
 @media (max-width: 720px) {
   .home { grid-template-columns: minmax(0, 1fr); height: auto; }
   nav { border-right: 0; border-bottom: 1px solid #ddd; }

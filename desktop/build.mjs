@@ -11,9 +11,13 @@ const EDITS = {
     ["    view.paused.length > 0 && h('div'", "    computerSection(),\n    view.paused.length > 0 && h('div'"],
     ['Turned off on these sites', 'Turned off in these apps'],
     ["h('div', { class: 'row' }, host,", "h('div', { class: 'row' }, view.pausedNames[host] ?? host,"],
+    ["addEventListener('popstate', () => route());", "addEventListener('popstate', () => route());\naddEventListener('snipo-closed', () => { if (!dirty && document.getElementById('work')) go('#'); });"],
     ['Type one of your shortcuts on any page', 'Type one of your shortcuts in any app'],
   ],
   'signin.js': [
+    ["import { ask } from './line.js';", "import { ask } from './line.js';\nimport { browserPage } from '#computer';"],
+    ["{ done = then; signInPage('', note); }", "{ done = then; browserPage({ gate, link, note, done, here: () => signInPage('') }); }"],
+    ["link('Forgot password', () => forgotPage(e.value))));\n  (email", "link('Forgot password', () => forgotPage(e.value)), link('Use your browser', () => signIn('', done))));\n  (email"],
     ["const box = h('input', { type: 'checkbox' });", "const box = h('input', { type: 'checkbox', checked: true });"],
     ['erase: erase.checked, password: p.value })', 'erase: erase.checked, password: p.value, remember: true })'],
   ],
@@ -33,7 +37,7 @@ const pages = {
       }
       return { contents: code, resolveDir: site };
     });
-    if (test) b.onLoad({ filter: /src[\\/]config\.js$/ }, () => ({ contents: `export const SUPABASE_URL = ${JSON.stringify(test)}; export const SUPABASE_KEY = 'k';` }));
+    if (test) b.onLoad({ filter: /src[\\/]config\.js$/ }, () => ({ contents: `export const SUPABASE_URL = ${JSON.stringify(test)}; export const SUPABASE_KEY = 'k'; export const SITE = 'http://127.0.0.1:9100';` }));
   },
 };
 rmSync('out', { recursive: true, force: true });

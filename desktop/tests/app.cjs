@@ -22,7 +22,7 @@ const launch = async () => {
 let first;
 (async () => {
   let { app, p, list } = await launch(); first = app;
-  await p.waitForSelector('h1:text("Sign in")'); ok('opens at sign in', true); await p.screenshot({ path: SHOT + '/d-signin.png' });
+  await p.waitForSelector('h1:text("Sign in to Snipo")'); ok('opens at sign in', true); await p.click('text=Sign in here instead'); await p.screenshot({ path: SHOT + '/d-signin.png' });
   await p.click('text=Create account'); await p.fill('input[type=email]', EMAIL); for (const i of [0, 1]) await p.locator('input[type=password]').nth(i).fill(PASS);
   ok('staying signed in is on', await p.isChecked('input[type=checkbox]')); await p.click('button[type=submit]');
   await p.waitForSelector('.recovery', { timeout: 15000 }); await p.check('input[type=checkbox]'); await p.click('text=Continue'); await p.waitForSelector('#work'); ok('creates an account', true);

@@ -4,7 +4,7 @@ import { ask } from './line.js';
 import { download, field, form, input, link, newPassword } from './forms.js';
 
 let done; // what to do once signed in
-const gate = (...panel) => show(h('main', { class: 'gate stack' },
+export const gate = (...panel) => show(h('main', { class: 'gate stack' },
   h('a', { class: 'brand', href: '/account' }, h('img', { src: '/icon.svg', alt: '' }), 'Snipo'), ...panel, maker()));
 
 const rememberBox = () => {
